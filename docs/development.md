@@ -113,9 +113,14 @@ environment.
 The FPMS installer installs Core runtime wheels in the app venv without building
 the application package; `--wheel-dir` supports offline runtime installation.
 Copied CLI entrypoints have a main guard so Core's spawn worker can import them
-without relaunching capture. The FPMS backend choice is independent of the
-standard CLI's direct default; see [Core installed-path testing](core-capture-evaluation.md#test-the-installed-core-path).
-Direct capture is the 2.1.0 default; Core remains opt-in in the current code.
+without relaunching capture. Backend resolution is shared across CLI, web,
+managed sessions and FPMS: explicit request, process environment, saved
+`capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`, then direct. The installer
+copies the standard-library-only `capture_policy.py` beside the FPMS adapter as
+`channel_utilization_policy.py`, within the same validation/rollback transaction.
+FPMS does not import the app/analyzer in its interpreter. Runtime mode stays an
+FPMS-specific setting. See [Core installed-path testing](core-capture-evaluation.md#test-the-installed-core-path).
+Direct remains the fallback default; saved/explicit Core selection is honored.
 The [next-phase roadmap](roadmap.md) targets Core as the supported WLAN Pi default
 after capability, lifecycle and subscription acceptance. Keep the local radio
 guard until equivalent Core services exist. The [Core evaluation](core-capture-evaluation.md)
@@ -138,6 +143,7 @@ records the existing backend and pinned upstream gaps.
 | `beacon_live/live.py` | Live hardware boundary and runtime loop. |
 | `beacon_live/channel.py` | Pure channel-operation parsing, capability, and coverage policy. |
 | `beacon_live/capture_target.py` | Read-only interface discovery and namespace context for hardware commands. |
+| `beacon_live/capture_policy.py` | Shared backend precedence and Core representability limits; copied standalone into FPMS. |
 | `beacon_live/radio_session.py` | Radio locking, active-user checks, saved interface state, and restoration. |
 | `beacon_live/log_writer.py` | Log formats, logging service, disk safety, rollover. |
 | `beacon_live/survey.py` | Optional local survey parsing/calculation. |

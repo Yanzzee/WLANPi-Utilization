@@ -18,6 +18,7 @@
   let exportLimits = null;
   let statusRequest = null;
   let interfacesRequest = null;
+  let availableInterfaces = [];
   const interfacesById = new Map();
   let loginRequired = false;
   let activityAt = 0, activityRequest = null;
@@ -362,7 +363,9 @@
   }));
   ["cancel-start", "cancel-bottom"].forEach(id => $(id).addEventListener("click", () => $("start-dialog").close()));
   const captureOptions = JSON.parse($("capture-options").textContent);
-  const channelPlan = () => captureOptions[$("band").value];
+  const backendOptions = JSON.parse($("backend-options").textContent);
+  $("capture-backend").value = $("capture-backend").dataset.default || "direct";
+  const channelPlan = () => (backendOptions[$("capture-backend").value] || captureOptions)[$("band").value];
   const selectedChannel = () => channelPlan().channels[$("channel-width").value].find(choice => choice.value === $("channel").value);
   function optionsFor(select, entries, fallback) {
     const previous = select.value;
@@ -416,17 +419,29 @@
     $("netns").readOnly = Boolean(target);
     if (target) $("netns").value = target.namespace || "";
   }
+  function syncAvailableInterfaces(preserveMissing = true) {
+    const compatible = availableInterfaces.filter(item => $("capture-backend").value !== "core"
+      || (/^wlanpi[0-9]{1,3}$/.test(item.interface) && item.mode === "monitor"));
+    interfacesById.clear(); compatible.forEach(item => interfacesById.set(item.id, item));
+    const previous = $("iface").value;
+    const entries = [["auto", "Automatic discovery"], ...compatible.map(item => [item.id, `${item.id} · ${item.mode}`])];
+    if (preserveMissing && previous && previous !== "auto" && !interfacesById.has(previous)) entries.push([previous, `${previous} · Unavailable`]);
+    optionsFor($("iface"), entries, "auto");
+    syncInterface();
+  }
+  $("capture-backend").addEventListener("change", () => {
+    syncBand(); syncAvailableInterfaces(false);
+    $("interface-note").textContent = $("capture-backend").value === "core"
+      ? "Core requires an existing wlanpiN monitor. Source and frequency support are verified before capture."
+      : "Interfaces include root and named network namespaces.";
+  });
   async function loadInterfaces() {
     if (interfacesRequest) return interfacesRequest;
     interfacesRequest = (async () => {
       try {
         const inventory = await request("interfaces");
-        interfacesById.clear(); inventory.interfaces.forEach(item => interfacesById.set(item.id, item));
-        const previous = $("iface").value;
-        const entries = [["auto", "Automatic discovery"], ...inventory.interfaces.map(item => [item.id, `${item.id} · ${item.mode}`])];
-        if (previous && previous !== "auto" && !interfacesById.has(previous)) entries.push([previous, `${previous} · Unavailable`]);
-        optionsFor($("iface"), entries, "auto");
-        syncInterface();
+        availableInterfaces = inventory.interfaces;
+        syncAvailableInterfaces();
         $("interface-note").textContent = inventory.errors.length ? inventory.errors.join(" · ") : inventory.interfaces.length ? "Interfaces include root and named network namespaces." : "No wireless interfaces found. Connect an adapter and refresh.";
       } catch (error) {$("interface-note").textContent = error.message;}
     })().finally(() => {interfacesRequest = null; setControls();});

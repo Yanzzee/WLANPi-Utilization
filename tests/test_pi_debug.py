@@ -79,6 +79,9 @@ def installed_packages(tmp_path):
     (app / 'live.py').write_text('# stale capture\n')
     (source / 'integration/wlanpi_fpms/channel_utilization.py').write_text('# current adapter\n')
     (fpms / 'modules/apps/channel_utilization.py').write_text('# stale adapter\n')
+    (source / 'beacon_live/capture_policy.py').write_text('# current policy\n')
+    (app / 'capture_policy.py').write_text('# current policy\n')
+    (fpms / 'modules/apps/channel_utilization_policy.py').write_text('# stale policy\n')
     return launcher, python, fpms, source
 
 
@@ -94,7 +97,7 @@ def test_active_package_discovery_and_stale_deployment_without_hardware_import(t
     assert str(python) in paths['shebang']
     files = json.loads((output / 'deployment.json').read_text())
     mismatches = [Path(f['path']).name for f in files if f.get('matches_checkout') is False]
-    assert mismatches == ['live.py', 'channel_utilization.py']
+    assert mismatches == ['live.py', 'channel_utilization.py', 'channel_utilization_policy.py']
     runtime = json.loads((output / 'app_python.txt').read_text().split('\n\n', 1)[1])
     assert runtime['prefix'] != runtime['base_prefix']
 

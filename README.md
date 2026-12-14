@@ -97,10 +97,14 @@ sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend core
 
 This saves `capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`. Reinstalling
 without that option preserves the choice. Use `--fpms-backend direct` to switch
-FPMS back. A service environment override, `WLANPI_UTILIZATION_CAPTURE_BACKEND`,
-takes precedence over the file. Invalid settings fail instead of selecting
-direct capture. The standard CLI does not read this FPMS setting; select Core
-explicitly with `--capture-backend core`:
+back. During 2.2.0 development, that saved backend choice is shared by FPMS,
+CLI and web starts. Precedence is an explicit request or `--capture-backend`,
+then the process's `WLANPI_UTILIZATION_CAPTURE_BACKEND` environment setting,
+then the saved backend, then direct. Invalid effective settings fail instead
+of selecting direct capture. Existing installations with saved Core selection
+will therefore also select Core for unspecified CLI/web starts after upgrading.
+Use `--capture-backend direct` or the web Backend field to override explicitly.
+To select Core explicitly from the CLI:
 
 ```bash
 sudo wlanpi-utilization --capture-backend core --iface wlanpi0 \
@@ -110,6 +114,10 @@ sudo wlanpi-utilization --capture-backend core --iface wlanpi0 \
 Core starts log `Capture backend: core` to stderr/the FPMS journal. The owner
 backend still requires an existing `wlanpiN` monitor and supports verified
 20/80 MHz configurations; see [Core acceptance](docs/core-capture-evaluation.md).
+Core setup limits its source/width choices accordingly. Unsupported 80 MHz
+primaries (5 GHz channels 153/157/161/169/173/177) are omitted from the Core FPMS
+band-default menu; select explicit 20 MHz through CLI/web for those channels.
+Actual hardware, namespace and frequency support are verified before capture.
 
 Rerun the same command after updating this repository or upgrading FPMS/WebUI. It
 safely refreshes its managed CLI launchers as well as the application and FPMS

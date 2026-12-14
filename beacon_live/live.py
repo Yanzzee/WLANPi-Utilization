@@ -1180,7 +1180,7 @@ def run_live(
     *,
     iface: str = "auto",
     netns: Optional[str] = None,
-    capture_backend: str = "direct",
+    capture_backend: str | None = None,
     core_diagnostics_path: Optional[Path] = None,
     channel: str = "36",
     frequency_mhz: Optional[int] = None,
@@ -1207,8 +1207,8 @@ def run_live(
     export_limits: ExportLimits = ExportLimits(),
     _dashboard: Optional[LiveDashboard] = None,
 ) -> int:
-    if capture_backend not in {"direct", "core"}:
-        raise ValueError("capture_backend must be direct or core")
+    from beacon_live.capture_policy import resolve_capture_backend, validate_core_geometry, core_interface_supported
+    capture_backend = resolve_capture_backend(capture_backend)
     export_limits.validate()
     if initial_export_enabled and export_directory is None:
         raise ValueError("Beacon export requires an export directory")
@@ -1301,6 +1301,12 @@ def run_live(
             center_frequency2_mhz=center_frequency2_mhz,
         )
     )
+    if capture_backend == "core":
+        if iface != "auto" and not core_interface_supported(iface):
+            raise ValueError("Core capture requires an existing wlanpiN monitor interface")
+        validate_core_geometry(requested_definition.primary_frequency_mhz, requested_definition.width.value,
+            requested_definition.center_frequency1_mhz, requested_definition.center_frequency2_mhz,
+            requested_definition.puncturing_bitmap)
     # Publish the initial UI before capability discovery and interface tuning,
     # which can involve several hardware subprocess calls on a Raspberry Pi.
     # This is a presentation-only startup frame; capture and analysis still
@@ -1340,7 +1346,11 @@ def run_live(
     )
 
     if iface == "auto":
-        target = discover_capture_target(resolved_frequency_mhz, namespace=netns)
+        if capture_backend == "core":
+            from beacon_live.core_capture import discover_core_target
+            target = discover_core_target(resolved_frequency_mhz, namespace=netns)
+        else:
+            target = discover_capture_target(resolved_frequency_mhz, namespace=netns)
         iface, netns = target.interface, target.namespace
         print(f"Capture interface: {target.label}", file=sys.stderr, flush=True)
     else:
@@ -1459,10 +1469,11 @@ def run_live(
                     channel_definition=initial_definition,
                     already_monitor=radio.original_mode == "monitor",
                 )
-        actual_definition, actual_verified = _read_actual_channel_safely(
-            hardware_iface,
-            initial_definition,
-        )
+        actual_definition = getattr(process, "actual_definition", None) if capture_backend == "core" else None
+        if actual_definition is None:
+            actual_definition, actual_verified = _read_actual_channel_safely(hardware_iface, initial_definition)
+        else:
+            actual_verified = True
         if capture_backend == "core" and (
             not actual_verified or not actual_definition.same_tuning(initial_definition)
         ):

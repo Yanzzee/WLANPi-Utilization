@@ -14,6 +14,7 @@ from pathlib import Path
 from beacon_live.channel import PRIMARY_CHANNELS
 from beacon_live.capture_options import validate_selection, web_channel_plan
 from beacon_live.capture_target import list_wireless_interfaces
+from beacon_live.capture_policy import resolve_capture_backend, core_interface_supported
 
 from beacon_live.ipc import DEFAULT_SOCKET, to_wire
 from beacon_live.log_writer import build_live_log_paths
@@ -165,17 +166,26 @@ def create_app(*, client=None, socket_path=DEFAULT_SOCKET, log_directory=DEFAULT
     @app.get(url_prefix)
     def index():
         try:
+            backend = resolve_capture_backend()
+        except ValueError as error:
+            abort(503, str(error))
+        try:
             initial = reader.read() | {"server_time": time.time()}
         except ServiceError:
             # Keep the page/reconnect UI available when the broker is absent.
             initial = None
         return render_template("utilization.html", prefix=url_prefix, csrf=csrf,
                                channel_choices=PRIMARY_CHANNELS, platform_hosted=bool(proxy_token),
-                               initial=initial, capture_options=web_channel_plan())
+                               initial=initial, capture_options=web_channel_plan(),
+                               backend_options={backend: web_channel_plan(backend) for backend in ("direct", "core")},
+                               default_backend=backend)
 
     @app.get(url_prefix + "api/interfaces")
     def interfaces():
         nonlocal interface_cache, interface_deadline
+        backend = request.args.get("backend", "direct")
+        if backend not in {"direct", "core"}:
+            abort(400, "Capture backend must be direct or core")
         with interface_lock:
             if interface_cache is None or time.monotonic() >= interface_deadline:
                 inventory = interface_provider()
@@ -183,6 +193,9 @@ def create_app(*, client=None, socket_path=DEFAULT_SOCKET, log_directory=DEFAULT
                     namespace=item.target.namespace, mode=item.mode, phy=item.phy) for item in inventory.interfaces],
                     "errors": inventory.errors}
                 interface_deadline = time.monotonic() + 5
+            if backend == "core":
+                return jsonify(interface_cache | {"interfaces": [item for item in interface_cache["interfaces"]
+                    if core_interface_supported(item["interface"], item["mode"])]})
             return jsonify(interface_cache)
 
     @app.get(url_prefix + "api/status")

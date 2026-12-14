@@ -44,7 +44,7 @@ SOURCE_FIELDS = (
 
 def validate_config(config: LiveSessionConfig) -> None:
     from beacon_live.live import (
-        SUPPORTED_BANDS, explicit_channel_definition, resolve_survey_target_frequency_mhz,
+        SUPPORTED_BANDS, explicit_channel_definition, default_channel_definition, resolve_survey_target_frequency_mhz,
     )
 
     config.export_limits.validate()
@@ -70,13 +70,23 @@ def validate_config(config: LiveSessionConfig) -> None:
     if frequency is None:
         raise ValueError("Specify a band or unambiguous frequency")
     if config.channel_width is not None:
-        explicit_channel_definition(
+        definition = explicit_channel_definition(
             primary_frequency_mhz=frequency, width=config.channel_width,
             center_frequency1_mhz=config.center_frequency1_mhz,
             center_frequency2_mhz=config.center_frequency2_mhz,
         )
     elif config.center_frequency1_mhz is not None or config.center_frequency2_mhz is not None:
         raise ValueError("Center frequencies require an explicit channel width")
+    else:
+        from beacon_live.live import frequency_to_band
+        definition = default_channel_definition(primary_frequency_mhz=frequency,
+            band=config.band or frequency_to_band(frequency))
+    if config.capture_backend == "core":
+        from beacon_live.capture_policy import validate_core_geometry, core_interface_supported
+        if config.iface != "auto" and not core_interface_supported(config.iface):
+            raise ValueError("Core capture requires an existing wlanpiN monitor interface")
+        validate_core_geometry(definition.primary_frequency_mhz, definition.width.value,
+            definition.center_frequency1_mhz, definition.center_frequency2_mhz, definition.puncturing_bitmap)
 
 
 class ServiceBroker:
@@ -118,7 +128,10 @@ class ServiceBroker:
         elif op in {"start", "ensure", "join"}:
             config = from_wire(LiveSessionConfig, request.get("config"))
             config = replace(config, local_cu=config.local_cu or config.survey_debug)
-            validate_config(config)
+            # A join adopts the active owner's actual source; proposed tuning
+            # must not reject or reconfigure that read-only attachment.
+            if not (op == "join" and self.publication.phase in {SessionPhase.STARTING, SessionPhase.RUNNING}):
+                validate_config(config)
             if self.process is not None or self.publication.phase in ACTIVE_PHASES:
                 compatible = (
                     op in {"ensure", "join"} and self.publication.phase in {

@@ -96,9 +96,11 @@ An explicit `--capture-backend core` owner prototype now delegates one fixed,
 unfiltered capture to Core and decodes its PCAPNG through `tshark -r -` into
 this same analyzer. It verifies Core's source/namespace and actual tuning,
 keeps transport/JWT state in a spawn worker, and stops Core before guarded
-local radio restoration. The initial prototype supports 20/80 MHz. FPMS defaults
-to direct capture, with a persistent opt-in Core setting; the standard CLI
-selects Core only with an explicit backend flag. Compatible read-only
+local radio restoration. The integration supports 20/80 MHz. Backend settings
+are shared across entrypoints: explicit request, process environment, saved
+backend, then direct. Authenticated Core metadata selects compatible automatic
+sources; complete API channel readback verifies actual tuning, with local `iw`
+fallback for incomplete channel fields. Compatible read-only
 subscription is future work. See [Core support and acceptance](core-capture-evaluation.md).
 Use Core's device information/control APIs where they simplify integration.
 The [current roadmap](roadmap.md) targets Core expansion and default support in

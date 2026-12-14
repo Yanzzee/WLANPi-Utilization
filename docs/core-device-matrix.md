@@ -24,6 +24,7 @@ contains byte/row counts and context. These rows do not establish a complete
 | Inventory and metadata | Current installed Core/API; source/namespace/frequency agreement, trusted TLS and authentication | Pending on current image |
 | Basic owner | 2.4 GHz 20 MHz; 5 and 6 GHz 20/80 MHz on supported configurations | Prior limited evidence above; current-build matrix pending |
 | Channel limits | Known 80 MHz mapping gap; unsupported width/center; no mutation on rejection | Pending device confirmation |
+| Milestone 2 setup and policy | Backend-specific widths/interfaces; saved/environment/explicit precedence; FPMS companion update; API discovery/readback and incomplete-field fallback | Local tests passed October 31; Pi acceptance pending |
 | Shared application session | Web/CLI/FPMS attach/detach, navigation and history continuity | Core-specific current-build evidence pending |
 | Storage and load | Independent logging/export; rotations; disk pressure; sustained traffic and consumer load on Pi 4/5 | Pending Core comparison |
 | Normal cleanup | Repeated start/stop, Ctrl+C/SIGTERM/service stop; restore a different original channel and sibling state | Prior limited evidence above; broader matrix pending |

@@ -1,6 +1,6 @@
 # Utilization roadmap
 
-Updated October 30, 2026. The next phase is **wlanpi-core expansion and default
+Updated October 31, 2026. The current phase is **wlanpi-core expansion and default
 support**. Its proposed release target is **2.2.0**; implementation now uses
 `2.2.0.dev0`. The released baseline is 2.1.0. Direct capture remains the default
 until the implementation and acceptance gates below are complete.
@@ -64,7 +64,9 @@ upstream references are in the [Core evaluation](core-capture-evaluation.md).
 ## Ordered Core milestones
 
 Milestone 1 has a reviewed source contract, CI implementation and device matrix.
-Current-image inventory remains pending; milestones 2–6 remain unimplemented.
+Current-image inventory remains pending. Milestone 2 implementation and local
+acceptance are complete; Pi acceptance remains pending. Milestones 3–6 remain
+unimplemented.
 No backend default has changed.
 
 Every milestone preserves the [architecture rules](../AGENTS.md): one capture
@@ -102,16 +104,23 @@ work from upstream Core requirements. No new metric or display is prerequisite.
 
 ### 2 Make configuration respect backend capabilities
 
-- [ ] Offer compatible sources and channel definitions in web/FPMS setup and
+- [x] Offer compatible sources and channel definitions in web/FPMS setup and
   validate CLI/managed requests before radio mutation.
-- [ ] Resolve or explicitly exclude upper-5-GHz mapping gaps. Expand beyond the
+- [x] Resolve or explicitly exclude upper-5-GHz mapping gaps. Expand beyond the
   current app's 20/80 MHz Core support only after center/direction verification.
   80+80, 320 MHz and puncturing require upstream support before being offered
   through Core.
-- [ ] Use one backend/default policy across entrypoints, with documented saved
+- [x] Use one backend/default policy across entrypoints, with documented saved
   configuration and environment precedence. Preserve explicit direct choices.
-- [ ] Reuse validated Core discovery and actual-channel readback where complete;
+- [x] Reuse validated Core discovery and actual-channel readback where complete;
   keep local checks where required. Unsupported requests give actionable errors.
+
+**Local acceptance October 31:** 1,012 tests pass without skips, plus all four
+decoder fixtures and both frontend logic modes. Core stays opt-in with 20/80 MHz
+support. Shared saved backend choices now apply to CLI/web too. Details and
+migration behavior are in the [support contract](core-support.md#milestone-2-implementation-and-validation).
+On-Pi setup/discovery/readback/upgrade acceptance remains pending in the
+[device matrix](core-device-matrix.md). No new physical result is claimed.
 
 **Exit:** setup cannot advertise a configuration that its selected backend is
 known to reject, and accepted captures have verified actual source/tuning.

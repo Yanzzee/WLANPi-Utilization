@@ -33,7 +33,7 @@ def until(client, predicate, timeout=5):
 
 @pytest.fixture
 def service(tmp_path):
-    holder = tempfile.TemporaryDirectory(prefix="util-", dir="/private/tmp")
+    holder = tempfile.TemporaryDirectory(prefix="util-", dir="/tmp")
     directory = Path(holder.name)
     path = directory / "service.sock"
     process = subprocess.Popen([sys.executable, str(FIXTURE), "--socket", str(path)],
@@ -287,6 +287,9 @@ def test_atomic_start_or_attach_uses_one_owner_and_keeps_existing_source_and_log
     assert all(pub.config.channel == original.config.channel for pub, _ in results)
     assert len((tmp_path / "stats.owners").read_text().splitlines()) == 1
     assert not original.logging.active
+    joined, attached = client.start_or_attach(config(tmp_path, capture_backend='core', band='5', channel='153'))
+    assert attached and joined.session_id == original.session_id
+    assert joined.config == original.config
     with pytest.raises(ServiceError, match="owns the radio"):
         client.request("start", config=config(tmp_path))
     client.stop(original.session_id)

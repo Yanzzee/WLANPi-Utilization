@@ -75,6 +75,11 @@ The page embeds the current publication at load and immediately displays an
 existing session's ID, phase and retained history before the first poll returns.
 Band/channel/width apply only to a new session. Advanced source fields offer
 the existing automatic interface/namespace discovery and optional Core backend.
+The backend initially follows process environment, then the shared saved setting,
+then direct; submitting the form makes its displayed choice explicit. Core
+selection limits widths to 20/80 MHz and interfaces to existing `wlanpiN` monitors.
+Unsupported 80 MHz primaries are omitted; select explicit 20 MHz to use those
+channels where permitted. See [backend precedence and acceptance](core-support.md#milestone-2-implementation-and-validation).
 The session header shows the owner's resolved interface/namespace once discovery
 publishes it, while the requested configuration retains `iface=auto` if selected.
 There is no SSID/BSSID selector.
@@ -157,6 +162,9 @@ retunes or changes an interface mode. Selecting a concrete interface also fills
 its namespace; automatic mode retains an optional namespace restriction. A
 selected interface that disappears stays marked Unavailable and blocks submission
 until another valid choice is made, rather than silently switching radios.
+Changing backend removes known incompatible source choices. For Core starts,
+the capture owner independently verifies authenticated Core layout/frequency
+metadata and actual tuning; the setup inventory is not proof of capture support.
 
 Overview places channel composition above **On this channel**. The strongest
 estimated radio lists AP name/vendor, its currently displayed SSID/BSSID/RSSI,

@@ -319,6 +319,35 @@ def test_interfaces_are_cached_read_only_and_preserve_partial_inventory(tmp_path
     assert not service.controls and service.reads == 0
 
 
+def test_core_start_rejects_unsupported_setup_before_submitting_to_broker(web):
+    service, _, client, headers = web
+    for changed in ({"channel":"153"}, {"channel_width":"160", "center_frequency1_mhz":5250},
+                    {"iface":"mon0"}):
+        body = {"band":"5", "channel":"36", "capture_backend":"core"} | changed
+        assert client.post('/utilization/api/session/start', json=body, headers=headers).status_code == 400
+    assert not service.controls
+    assert client.post('/utilization/api/session/start', headers=headers, json={
+        "band":"5", "channel":"153", "channel_width":"20", "capture_backend":"core"}).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'core'
+
+
+def test_web_defaults_follow_shared_settings_and_explicit_request_wins(web, tmp_path, monkeypatch):
+    from beacon_live import capture_policy as policy
+    service, _, client, headers = web
+    path = tmp_path / 'settings.json'
+    path.write_text('{"capture_backend":"core"}')
+    monkeypatch.setattr(policy, 'BACKEND_CONFIG', path)
+    monkeypatch.delenv(policy.BACKEND_ENV, raising=False)
+    assert b'data-default="core"' in client.get('/utilization/').data
+    assert client.post('/utilization/api/session/start', json={'band':'2.4','channel':'1'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'core'
+    assert client.post('/utilization/api/session/start', json={
+        'band':'2.4','channel':'1','capture_backend':'direct'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'direct'
+    path.write_text('bad JSON')
+    assert client.get('/utilization/').status_code == 503
+
+
 def test_actual_capture_target_is_published_without_replacing_requested_auto_config(web):
     from beacon_live.capture_target import CaptureTarget
     service, app, client, _ = web

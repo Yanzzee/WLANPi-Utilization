@@ -44,7 +44,9 @@ installation details must be recorded in the [device matrix](core-device-matrix.
   its output in memory. Core's getjwt performs local HMAC authentication; the
   app does not read the shared secret itself. The first WebSocket message is
   `auth` with that JWT. Do not put credentials in URLs, command arguments, logs
-  or evidence bundles. The metadata probe uses a separate evaluation identity.
+  or evidence bundles. The metadata probe uses a separate evaluation identity;
+  auto-discovery uses `wlanpi-utilization-discovery` in a spawned worker. Tokens
+  and network handles remain outside the parent/analyzer processes.
 - The app installs `websockets==15.0.1` in its isolated environment. Core's own
   Python environment and dependency version are independent.
 - Authenticate, validate layout, list sessions and request supported frequencies
@@ -73,10 +75,23 @@ installation details must be recorded in the [device matrix](core-device-matrix.
 For 80 MHz, the current app accepts representable primaries in 5180–5720 MHz
 at 20 MHz steps, 5745 and 5825 MHz, and 5955–7055 MHz at 20 MHz steps, subject
 to the standard channel definition and exact center match. Core's upper-5-GHz
-lookup still lacks 5765/5785/5805 MHz (channels 153/157/161) at 80 MHz. Explicit
-20 MHz remains an option there. Do not silently retune directly to bypass Core.
+lookup still lacks 5765/5785/5805/5845/5865/5885 MHz (channels
+153/157/161/169/173/177) at 80 MHz. Explicit 20 MHz remains an option there.
+Do not silently retune directly to bypass Core. Web options filter these by
+backend and width; Core FPMS band-default menus omit them. Standalone and broker
+validation reject incompatible definitions before radio preparation, including
+unsupported widths/centers and explicit incompatible interface names.
 
-Both supported-frequency enumeration and actual local `iw` readback must pass.
+Core auto-discovery selects a unique matching monitor from authenticated layout
+and supported-frequency metadata, preserving explicit namespace constraints.
+Partial or ambiguous inventory cannot establish a source. Setup may display
+locally discovered compatible interface names; runtime verifies them against
+Core's actual layout and frequency list before preparation.
+
+After start, complete Core layout channel readback must match the request. It
+supplies the actual definition without an extra local channel read. Missing or
+incomplete channel fields require local `iw` readback; API errors, source changes
+or complete mismatches fail rather than being hidden by a local fallback.
 `CAPTURE_STARTED` echoes requested configuration and is insufficient proof of
 actual tuning. Adapter/driver limits can still omit frames, notably on 6 GHz;
 an unavailable loss counter is not zero. Core transport does not improve RF
@@ -92,7 +107,7 @@ AP QBSS CU. Do not move a radio between namespaces for capture.
 
 The reviewed Core interface registry is not a whole-phy lease shared by all
 controllers. It provides neither a saved-state restoration transaction nor a
-survey-counter API. Its layout channel string can inform future readback but
+survey-counter API. Its layout channel string now supplies complete readback but
 does not contain every identity/administrative-state field the guard needs.
 SIGKILL, service failure, power loss and adapter removal have explicit recovery
 limits; retain evidence rather than claim guaranteed restoration.
@@ -121,3 +136,34 @@ The GitHub workflow runs this same gate in Debian Trixie and retains versions
 and JUnit evidence. Its first hosted run awaits a push/PR. Current-image Pi
 inventory, authentication and physical capture acceptance remain pending in the
 device matrix; the local run uses mocks and synthetic packets without a radio.
+
+## Milestone 2 implementation and validation
+
+Implemented October 31, 2026: backend-aware web setup and Core FPMS channel
+filtering, one shared settings policy, early standalone/broker validation,
+isolated authenticated Core auto-discovery, and actual-channel API readback with
+local fallback only for incomplete channel fields. Explicit direct operation
+and the single capture/analyzer are preserved. Attached consumers adopt the
+existing session's actual configuration without validating ignored proposed
+tuning against a new backend.
+
+Backend precedence is explicit request, process environment, saved backend in
+`/etc/wlanpi-beacon-live/fpms.json`, then direct. The saved choice now applies to
+CLI/web as well as FPMS; installations with saved Core selection may therefore
+see a different unspecified CLI/web backend after upgrading. Environment values
+belong to the process handling the start; keep service overrides consistent.
+The web form initially selects its effective setting and submits that explicit
+choice. Invalid effective settings fail; Core errors never launch direct capture.
+
+The strict local gate passes **1,012 pytest cases in 45.24 seconds with no skips**,
+all four decoder fixtures and both frontend logic modes. The real loopback
+transport cases now also exercise spawned metadata discovery and authenticated
+actual-channel readback before decoding/exporting the same packets. Coverage
+includes early rejection, saved/environment/explicit precedence, Core namespace
+ambiguity, missing/mismatched readback, independent FPMS import, shared-session
+attachment, and stale policy detection. Two existing fork warnings remain.
+Test/preview temporary socket paths use `/tmp` on Linux and macOS.
+
+Physical Pi acceptance and hosted GitHub execution are separate from this local
+result. See the [device matrix](core-device-matrix.md); Core is still opt-in and
+API-managed whole-radio operation remains later upstream work.

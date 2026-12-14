@@ -296,7 +296,7 @@ The source-copy installer still avoids package builds and system Python changes;
 its new runtime wheel installation requires an index connection unless
 `--wheel-dir DIRECTORY` is supplied with wheels matching the Pi's architecture.
 
-First confirm the installed CLI, independently of the FPMS backend setting:
+First confirm the installed CLI with an explicit Core selection:
 
 ```bash
 sudo wlanpi-utilization --capture-backend core --iface wlanpi0 \
@@ -319,9 +319,11 @@ Expect `Capture backend: core`. Core exit waits allow up to 90 seconds for
 bounded stop/restoration before forced termination; normal cleanup returns
 promptly. Service-stop/restart behavior still needs device acceptance.
 
-Standard CLI commands without `--capture-backend` still use direct capture.
-Changing the FPMS setting does not change that CLI default. To return FPMS to
-direct capture, reinstall with `--fpms-backend direct`. Invalid settings are
+In 2.2.0 development, unspecified CLI/web starts now honor the saved backend
+setting as FPMS does. Explicit requests override process environment, which
+overrides the saved setting; direct is the fallback when neither is configured.
+To return the shared saved choice to direct, reinstall with `--fpms-backend direct`.
+Use `--capture-backend direct` to override just a CLI request. Invalid settings are
 rejected; Core failure never automatically launches direct capture. The debug
 bundle records `fpms_backend.json`, `core_client.txt` and the service's effective
 backend override. Host tests passed through a fresh copied app environment

@@ -15,6 +15,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16x16.png">
   {% endif %}
   <script id="capture-options" type="application/json">{{ capture_options|tojson }}</script>
+  <script id="backend-options" type="application/json">{{ backend_options|tojson }}</script>
   <script id="initial-status" type="application/json">{{ initial|tojson }}</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='utilization.css') }}">
   <script src="{{ url_for('static', filename='utilization.js') }}" defer></script>
@@ -92,7 +93,7 @@
     </div>
     <label class="check"><input id="start-logging" name="logging_enabled" type="checkbox"> Start CSV and beacon JSONL logging</label>
     <label class="check"><input id="start-export" name="export_enabled" type="checkbox"> Start beacon pcapng export</label>
-    <details><summary>Capture source</summary><div class="form-grid"><label>Backend<select name="capture_backend"><option value="direct">Direct capture</option><option value="core">Core · optional</option></select></label><label>Interface<select name="iface" id="iface"><option value="auto">Automatic discovery</option></select></label><button type="button" id="refresh-interfaces" class="button secondary small">Refresh interfaces</button><label class="wide">Network namespace · optional<input name="netns" id="netns" spellcheck="false" placeholder="Automatic discovery"></label></div><p id="interface-note" class="muted" role="status"></p></details>
+    <details><summary>Capture source</summary><div class="form-grid"><label>Backend<select name="capture_backend" id="capture-backend" data-default="{{ default_backend }}"><option value="direct">Direct capture</option><option value="core">Core · optional</option></select></label><label>Interface<select name="iface" id="iface"><option value="auto">Automatic discovery</option></select></label><button type="button" id="refresh-interfaces" class="button secondary small">Refresh interfaces</button><label class="wide">Network namespace · optional<input name="netns" id="netns" spellcheck="false" placeholder="Automatic discovery"></label></div><p id="interface-note" class="muted" role="status"></p></details>
     <div id="form-error" class="notice error" role="alert" hidden></div><div class="dialog-footer"><button type="button" id="cancel-bottom" class="button secondary">Cancel</button><button type="submit" id="start-submit" class="button primary">Start session</button></div>
   </form></dialog>
 </body>

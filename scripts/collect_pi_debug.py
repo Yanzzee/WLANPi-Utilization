@@ -128,10 +128,13 @@ def collect_deployment(bundle: Collector, package: Path | None, app_python: Path
         except (KeyError, TypeError, ValueError) as exc:
             files.append({'error': str(exc)})
     if package:
-        for relative in ('fpms.py', 'modules/nav/buttons.py', 'modules/apps/channel_utilization.py'):
+        for relative in ('fpms.py', 'modules/nav/buttons.py', 'modules/apps/channel_utilization.py',
+                         'modules/apps/channel_utilization_policy.py'):
             entry = fingerprint(package / relative)
             if relative.endswith('channel_utilization.py'):
                 entry['matches_checkout'] = entry.get('sha256') == fingerprint(repo_root / 'integration/wlanpi_fpms/channel_utilization.py').get('sha256') and 'error' not in entry
+            elif relative.endswith('channel_utilization_policy.py'):
+                entry['matches_checkout'] = entry.get('sha256') == fingerprint(repo_root / 'beacon_live/capture_policy.py').get('sha256') and 'error' not in entry
             files.append(entry)
     status = ('mismatch' if any(f.get('matches_checkout') is False for f in files)
               else 'unavailable' if any('error' in f for f in files) else 'ok')

@@ -41,6 +41,8 @@ def test_trixie_install_adds_one_app_and_is_idempotent(package: Path) -> None:
     patcher.install_fpms(package, ADAPTER)
     assert snapshot(package) == installed
     assert installed["modules/apps/channel_utilization.py"][0] == ADAPTER.read_bytes()
+    assert installed["modules/apps/channel_utilization_policy.py"][0] == (
+        ADAPTER.parents[2] / 'beacon_live/capture_policy.py').read_bytes()
     for source in ("fpms.py", "modules/nav/buttons.py"):
         assert installed[source + ".beacon-live.bak"] == original[source]
 
@@ -74,6 +76,17 @@ def test_trixie_install_adds_one_app_and_is_idempotent(package: Path) -> None:
     assert [item["name"] for item in apps] == ["Kismet", "Profiler", "Scanner", "Utilization"]
     assert callable(namespace["g_vars"]["channel_utilization_return_to_menu"])
     assert callable(namespace["g_vars"]["channel_utilization_toggle_orientation"])
+
+
+def test_installed_fpms_policy_imports_without_the_application_environment(package):
+    import sys
+    patcher.install_fpms(package, ADAPTER)
+    subprocess.run([sys.executable, '-I', '-c',
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from fpms.modules.apps import channel_utilization as app; "
+        "assert 'beacon_live' not in sys.modules; "
+        "assert app.resolve_capture_backend('core') == 'core'", str(package.parent)],
+        check=True, capture_output=True, text=True)
 
 
 def test_backend_selection_is_persistent_and_preserves_other_configuration(package, tmp_path):

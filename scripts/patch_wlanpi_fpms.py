@@ -78,9 +78,10 @@ def install_fpms(
         raise FPMSInstallError(f"Unsupported FPMS package layout: {package}")
 
     adapter_file = apps_dir / "channel_utilization.py"
+    policy_file = apps_dir / "channel_utilization_policy.py"
     originals = {
         path: FileState.read(path)
-        for path in (fpms_file, buttons_file, adapter_file)
+        for path in (fpms_file, buttons_file, adapter_file, policy_file)
     }
     replacements = {
         fpms_file: _patch_fpms(
@@ -90,6 +91,7 @@ def install_fpms(
             buttons_file.read_text(encoding="utf-8"), buttons_file
         ).encode("utf-8"),
         adapter_file: adapter.read_bytes(),
+        policy_file: (Path(__file__).resolve().parents[1] / "beacon_live/capture_policy.py").read_bytes(),
     }
     # Compile every proposed file before backups, writes, or service operations.
     for path, content in replacements.items():

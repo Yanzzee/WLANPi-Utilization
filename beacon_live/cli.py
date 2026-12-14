@@ -138,8 +138,10 @@ def _run_live_command(
             live_options["lcd_frame"] = args.lcd_frame
         if args.netns is not None:
             live_options["netns"] = args.netns
-        if args.capture_backend != "direct":
-            live_options["capture_backend"] = args.capture_backend
+        from beacon_live.capture_policy import resolve_capture_backend
+        backend = resolve_capture_backend(args.capture_backend)
+        if backend != "direct" or args.capture_backend is not None:
+            live_options["capture_backend"] = backend
         if args.core_diagnostics is not None:
             live_options["core_diagnostics_path"] = args.core_diagnostics
         if args.channel_width != "auto":
@@ -340,8 +342,8 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--service-socket", type=Path, default=DEFAULT_SOCKET,
                         help="Local Utilization service socket.")
     parser.add_argument(
-        "--capture-backend", choices=("direct", "core"), default="direct",
-        help="Capture provider. Core is an explicit owner prototype; default: direct.",
+        "--capture-backend", choices=("direct", "core"), default=None,
+        help="Capture provider: explicit option overrides environment, saved backend setting, then direct.",
     )
     parser.add_argument(
         "--core-diagnostics", type=Path,

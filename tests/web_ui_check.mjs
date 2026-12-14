@@ -20,6 +20,7 @@ export async function checkWebUi({html, source, status}) {
     const availableInterfaces = [
       {id: "root:wlan0", interface: "wlan0", namespace: null, phy: "phy0", mode: "managed"},
       {id: "lab:mon0", interface: "mon0", namespace: "lab", phy: "phy1", mode: "monitor"},
+      {id: "lab:wlanpi0", interface: "wlanpi0", namespace: "lab", phy: "phy2", mode: "monitor"},
     ];
     let interfaceInventory = availableInterfaces;
     class Element {
@@ -39,6 +40,8 @@ export async function checkWebUi({html, source, status}) {
     for (const match of html.matchAll(/id="([^"]+)"/g)) elements.set(match[1], new Element(match[1]));
     elements.get("initial-status").textContent = JSON.stringify(value);
     elements.get("capture-options").textContent = html.match(/<script id="capture-options" type="application\/json">(.*?)<\/script>/s)[1];
+    elements.get("backend-options").textContent = html.match(/<script id="backend-options" type="application\/json">(.*?)<\/script>/s)[1];
+    elements.get("capture-backend").dataset.default = html.match(/id="capture-backend" data-default="([^"]+)"/)[1];
     elements.get("band").value = "2.4"; elements.get("channel").value = "1";
     elements.get("channel-width").value = ""; elements.get("iface").value = "auto"; elements.get("netns").value = "";
     for (const id of ["bssids", "hosts", "logs"]) elements.get(id).hidden = true;
@@ -67,8 +70,8 @@ export async function checkWebUi({html, source, status}) {
       Intl, Map, Set, AbortController,
       FormData: class {
         get(key) {
-          const id = {channel_width: "channel-width", center_frequency1_mhz: "center-one", center_frequency2_mhz: "center-two-choice"}[key] || key;
-          return key === "capture_backend" ? "direct" : elements.get(id)?.value;
+          const id = {capture_backend: "capture-backend", channel_width: "channel-width", center_frequency1_mhz: "center-one", center_frequency2_mhz: "center-two-choice"}[key] || key;
+          return elements.get(id)?.value;
         }
         has(key) {return key === "logging_enabled" ? elements.get("start-logging").checked : key === "export_enabled" && elements.get("start-export").checked;}
       },
@@ -329,7 +332,18 @@ export async function checkWebUi({html, source, status}) {
     elements.get("session-toggle").events.click();
     assert.equal(elements.get("start-dialog").open, true);
     await settle();
-    assert.deepEqual(elements.get("iface").children.map(option => option.value), ["auto", "root:wlan0", "lab:mon0"]);
+    assert.deepEqual(elements.get("iface").children.map(option => option.value), ["auto", "root:wlan0", "lab:mon0", "lab:wlanpi0"]);
+    elements.get("capture-backend").value = "core"; elements.get("capture-backend").events.change();
+    assert.deepEqual(elements.get("iface").children.map(option => option.value), ["auto", "lab:wlanpi0"]);
+    assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20"]);
+    elements.get("band").value = "5"; elements.get("band").events.change();
+    assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20", "80"]);
+    elements.get("channel-width").value = "80"; elements.get("channel-width").events.change();
+    assert.equal(elements.get("channel").children.some(option => option.value === "153"), false);
+    elements.get("channel-width").value = "20"; elements.get("channel-width").events.change();
+    assert.equal(elements.get("channel").children.some(option => option.value === "153"), true);
+    elements.get("capture-backend").value = "direct"; elements.get("capture-backend").events.change();
+    elements.get("band").value = "2.4"; elements.get("band").events.change();
     elements.get("iface").value = "lab:mon0"; elements.get("iface").events.change();
     assert.equal(elements.get("netns").value, "lab");
     assert.equal(elements.get("netns").readOnly, true);
