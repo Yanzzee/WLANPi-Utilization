@@ -21,18 +21,37 @@ from scripts.patch_wlanpi_fpms import FileState, _atomic_write
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_SERVICE = "wlanpi-utilization-web.service"
-AUTH_SHA256 = "0928f7c1094ed6c65bd173bacbd17a274d125c02d6298d729d29aa572e0a087c"
-NGINX_SHA256 = "8d4704f848e77777ef1220ecbb442beb9220f7cde3a71735968d2b6517f0382f"
-APPLICATION_SHA256 = {
-    "573e60fb1a4af250c118888e4d318c824c870a2cec3a14889f49b78e88e1b1bb",  # reviewed upstream
-    "b90723ca640079f8e7354fd0757c4d85b0d4e591ccc51d99147cb247bf0af3f9",  # wlanpi-r5 preflight
-    "02f2915fc819ce479805dc0975d4490cf5a4d72cfdb237d68b65dcd6212f0330",  # Pi 4: upstream dc39a7e
+
+
+@dataclass(frozen=True)
+class WebUIAuthRevision:
+    applications: frozenset[str]
+    freshness_hook: str
+    login_hook: str
+
+
+LOGIN_HOOK = "20569c051037a1587be988661356bd384178e48b666c850970d355e4bb47dad1"
+AUTH_REVISIONS = {
+    # Reviewed 2b112f5, wlanpi-r5 preflight, and dc39a7e (Pi 4).
+    "0928f7c1094ed6c65bd173bacbd17a274d125c02d6298d729d29aa572e0a087c": WebUIAuthRevision(
+        frozenset({
+            "573e60fb1a4af250c118888e4d318c824c870a2cec3a14889f49b78e88e1b1bb",
+            "b90723ca640079f8e7354fd0757c4d85b0d4e591ccc51d99147cb247bf0af3f9",
+            "02f2915fc819ce479805dc0975d4490cf5a4d72cfdb237d68b65dcd6212f0330",
+        }),
+        "13dae8ddfe7542fbf91049559381605a2abc586fbb60378b85605737d0a81e88", LOGIN_HOOK,
+    ),
+    # 1.21.18-1 (326279c): freshness now also revalidates the PAM account.
+    "5f0cbe4feeb4e6e7455e45d5f942d88f9c9ba24e9ecffd0c195948ebae5c3726": WebUIAuthRevision(
+        frozenset({"ec70110c6e3d73221e99681037ab2a2a5785953e1576d86aedcfab5652e7bfe8"}),
+        "8f7336ea5aebb41c8c4dd1873122bf13ecc0ef777ab0fd4ad5f5c7913cb85113", LOGIN_HOOK,
+    ),
 }
-# Relevant before_request functions at reviewed upstream 2b112f5. Other WebUI
-# supported application revision also has its original session gates intact.
-AUTH_FUNCTIONS = {
-    "enforce_session_freshness": "13dae8ddfe7542fbf91049559381605a2abc586fbb60378b85605737d0a81e88",
-    "require_login": "20569c051037a1587be988661356bd384178e48b666c850970d355e4bb47dad1",
+# Either reviewed site can survive an upgrade as a Debian conffile. Each has
+# the same internal /auth/check and one insertion anchor in the main TLS server.
+NGINX_SHA256 = {
+    "8d4704f848e77777ef1220ecbb442beb9220f7cde3a71735968d2b6517f0382f",
+    "58ef87ea0d5249c8654ae45da7eb628eb65bae5be3877047671ee1f6140a4cfd",
 }
 GRID = '<div class="uk-grid-small uk-child-width-1-1 uk-child-width-1-2@m" uk-grid>'
 ANCHOR = "    keepalive_timeout 5;\n"
@@ -69,20 +88,22 @@ def strip_managed(text, area):
 
 def validate_platform(package, nginx_text):
     auth = (package / "auth/auth.py").read_bytes()
-    if hashlib.sha256(auth).hexdigest() != AUTH_SHA256:
+    revision = AUTH_REVISIONS.get(hashlib.sha256(auth).hexdigest())
+    if revision is None:
         raise IntegrationError("Unsupported WebUI auth module; run pi_web_preflight.py for review")
     application = (package / "app.py").read_bytes()
-    if hashlib.sha256(application).hexdigest() not in APPLICATION_SHA256:
+    if hashlib.sha256(application).hexdigest() not in revision.applications:
         raise IntegrationError("Unsupported WebUI application revision; run pi_web_preflight.py for review")
+    expected = {"enforce_session_freshness": revision.freshness_hook, "require_login": revision.login_hook}
     found = {}
     for node in ast.walk(ast.parse(application)):
-        if isinstance(node, ast.FunctionDef) and node.name in AUTH_FUNCTIONS:
+        if isinstance(node, ast.FunctionDef) and node.name in expected:
             if node.name in found:
                 raise IntegrationError("Duplicate WebUI authentication hook")
             found[node.name] = hashlib.sha256(ast.dump(node, include_attributes=False).encode()).hexdigest()
-    if found != AUTH_FUNCTIONS:
+    if found != expected:
         raise IntegrationError("Unsupported WebUI session freshness/login gates; run pi_web_preflight.py for review")
-    if hashlib.sha256(nginx_text.encode()).hexdigest() != NGINX_SHA256:
+    if hashlib.sha256(nginx_text.encode()).hexdigest() not in NGINX_SHA256:
         raise IntegrationError("Unsupported Nginx configuration; custom changes need integration review")
 
 
@@ -166,7 +187,8 @@ def wait_ready(path, token):
         time.sleep(.2)
 
 
-def apply(plan, *, webui_service, nginx="nginx", remove=False, runner=subprocess.run, ready=wait_ready):
+def apply(plan, *, webui_service, nginx="nginx", remove=False, refresh_backend=False,
+          runner=subprocess.run, ready=wait_ready):
     def command(*args, check=True):
         return runner(list(args), check=check, capture_output=True, text=True)
 
@@ -184,13 +206,19 @@ def apply(plan, *, webui_service, nginx="nginx", remove=False, runner=subprocess
     active = command("systemctl", "is-active", "--quiet", WEB_SERVICE, check=False).returncode == 0
     originals = {path: FileState.read(path) for path in plan.files}
     owners = {path: (path.stat().st_uid, path.stat().st_gid) for path in plan.files if path.exists()}
-    writes = dict(plan.files)
-    for path, original in list(originals.items()):
+    writes = {path: state for path, state in plan.files.items() if state != originals[path]}
+    for path in list(writes):
+        original = originals[path]
         if original.content is not None and path.suffix in {".html", ".conf"}:
             backup = path.with_name(path.name + ".utilization-web.bak")
             if not backup.exists():
                 originals[backup] = FileState(None)
                 writes[backup] = original
+    unit_changed = any(path.name == WEB_SERVICE for path in writes)
+    proxy_changed = any(path.name == "web-proxy.headers" for path in writes)
+    web_changed = unit_changed or proxy_changed or any(path.name == "web-proxy.token" for path in writes)
+    site_changed = any(path.suffix == ".conf" for path in writes)
+    card_changed = any(path.suffix == ".html" for path in writes)
     attempted, service_attempted = [], False
 
     def write(path, state):
@@ -208,16 +236,23 @@ def apply(plan, *, webui_service, nginx="nginx", remove=False, runner=subprocess
             path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
             attempted.append(path)
             write(path, state)
-        command(nginx, "-t")
-        command("systemctl", "daemon-reload")
-        service_attempted = True
+        if site_changed or proxy_changed or remove:
+            command(nginx, "-t")
+        if unit_changed:
+            command("systemctl", "daemon-reload")
         if not remove:
-            command("systemctl", "enable", WEB_SERVICE)
-            command("systemctl", "restart", WEB_SERVICE)
+            if not enabled or unit_changed:
+                service_attempted = True
+                command("systemctl", "enable", WEB_SERVICE)
+            if not active or web_changed or refresh_backend:
+                service_attempted = True
+                command("systemctl", "restart", WEB_SERVICE)
             command("systemctl", "is-active", "--quiet", WEB_SERVICE)
             ready(plan.socket_path, plan.token)
-        command("systemctl", "reload", webui_service)
-        command("systemctl", "reload", "nginx")
+        if card_changed or remove:
+            command("systemctl", "reload", webui_service)
+        if site_changed or proxy_changed or remove:
+            command("systemctl", "reload", "nginx")
     except BaseException as error:
         failures = []
         # Undo first-time enablement while the new unit file still exists.
@@ -265,6 +300,8 @@ def main():
     parser.add_argument("--webui-service", default="wlanpi-webui.service")
     parser.add_argument("--check", action="store_true", help="Validate proposed integration without writes or service operations")
     parser.add_argument("--remove", action="store_true", help="Remove managed route/card/unit; retain logs and private token for reinstall")
+    parser.add_argument("--refresh-backend", action="store_true",
+                        help="Restart the Utilization web service after updating its installed Python package")
     args = parser.parse_args()
     if not args.check and os.geteuid() != 0:
         parser.error("Install/remove requires root; --check is read-only")
@@ -281,7 +318,7 @@ def main():
             subprocess.run(["/opt/wlanpi-beacon-live/bin/python", "-I", "-c",
                 "import flask, waitress; from beacon_live.web import create_app, read_proxy_token; "
                 "create_app(proxy_token='0'*64)"], check=True, capture_output=True, text=True)
-        apply(plan, webui_service=args.webui_service, remove=args.remove)
+        apply(plan, webui_service=args.webui_service, remove=args.remove, refresh_backend=args.refresh_backend)
     except (IntegrationError, OSError, SyntaxError, UnicodeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Utilization web integration failed: {error}\n")
     print("Utilization web integration removed." if args.remove else "Utilization is available in WLAN Pi Apps and at https://<your-pi>/utilization/")

@@ -57,8 +57,10 @@ hostname or IP address as appropriate. This uses the platform's existing TLS
 certificate and requires no SSH tunnel. An on-device browser can use the same
 application through the Pi's HTTPS address.
 
-The integration installer starts/enables `wlanpi-utilization-web.service` and
-gracefully reloads WebUI and Nginx. It does not stop/restart the capture broker,
+The integration installer starts/enables `wlanpi-utilization-web.service` as needed
+and gracefully reloads WebUI or Nginx when their files change. The full installer
+also restarts the Utilization web service to load the updated Python package.
+The web integration step does not stop/restart the capture broker,
 FPMS or an active capture, and never retunes the radio. Its web unit can start
 the broker if it is absent; the broker stays idle until an explicit capture
 start. Reinstallation updates the managed route/card without duplicating them
@@ -86,6 +88,21 @@ hashes match the user's Pi preflight. Both the supplied Pi `app.py` hash and
 reviewed upstream `2b112f5a739e4647de4f5fd48948cd16e4d07d94` are accepted,
 with additional AST checks on the session-freshness and login gates. A later
 WebUI package upgrade may require review before reapplying this integration.
+
+WebUI **1.21.18-1** is supported using the auth module, app hooks, and packaged
+site reviewed at [326279c](https://github.com/WLAN-Pi/wlanpi-webui/tree/326279c3e3bebe94810b23c93b3f98e96fafd107).
+Utilization stays on the main HTTPS site and uses its internal `/auth/check`.
+That check runs the WebUI's existing session registry, expiry and new account
+revalidation logic. The Grafana and LibreSpeed listeners are left to the
+packaged site.
+
+If the upgraded package removes only the Apps card, rerun
+`sudo ./scripts/install_wlanpi_fpms.sh`. The web integration step restores the
+card and reloads WebUI. It reuses the existing managed route and private token
+when they match the install plan. Both the reviewed previous and 1.21.18-1 site
+configs are accepted, including when Debian retains the previous conffile.
+To check the repair on the Pi, sign in normally and select **Apps → Utilization**.
+The Launch button should open `/utilization/` on the same HTTPS origin.
 
 ### Apps card and route missing after an OS update
 

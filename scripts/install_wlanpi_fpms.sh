@@ -111,7 +111,7 @@ fi
   --restart-service "${FPMS_OPTIONS[@]}"
 
 if [[ "${WITH_WEB}" == true ]]; then
-  "${APP_VENV}/bin/python" "${SCRIPT_DIR}/install_web_integration.py"
+  "${APP_VENV}/bin/python" "${SCRIPT_DIR}/install_web_integration.py" --refresh-backend
 fi
 
 echo "Utilization is installed under FPMS Apps."

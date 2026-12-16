@@ -81,7 +81,7 @@ def test_one_command_includes_web_checks_dependencies_service_and_protected_inst
     result, calls = installer(*flags, saved=saved)
     assert result.returncode == 0, result.stderr
     web = script_calls(calls, "install_web_integration.py")
-    assert len(web) == 2 and web[0][1:] == ["--check"] and web[1][1:] == []
+    assert len(web) == 2 and web[0][1:] == ["--check"] and web[1][1:] == ["--refresh-backend"]
     dependencies = script_calls(calls, "install_app_venv.py")
     assert len(dependencies) == 1 and "--with-web" in dependencies[0] and "--with-core" in dependencies[0]
     assert len(script_calls(calls, "install_utilization_service.sh")) == 1

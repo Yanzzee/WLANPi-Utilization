@@ -1,0 +1,31 @@
+{% extends "auth/base.html" %}
+{% block title %}WLAN Pi: Login{% endblock %}
+{% block heading %}Sign in to {{ hostname }}{% endblock %}
+{% block content %}
+{% if expired %}
+<div class="uk-alert-warning" uk-alert><p>Your session expired. Please sign in again.</p></div>
+{% endif %}
+{% if error %}
+<div class="uk-alert-danger" uk-alert><p>{{ error }}</p></div>
+{% endif %}
+<form method="post" action="{{ url_for('auth.login') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="uk-margin">
+    <label class="uk-form-label" for="login-username">Username</label>
+    <div class="uk-inline uk-width-1-1">
+      <span class="uk-form-icon" uk-icon="icon: user"></span>
+      <input id="login-username" class="uk-input" type="text" name="username" autocomplete="username" required autofocus>
+    </div>
+  </div>
+  <div class="uk-margin">
+    <label class="uk-form-label" for="login-password">Password</label>
+    <div class="uk-inline uk-width-1-1">
+      <span class="uk-form-icon uk-form-icon-flip" uk-icon="icon: lock"></span>
+      <input id="login-password" class="uk-input" type="password" name="password" autocomplete="current-password" required>
+    </div>
+  </div>
+  <div class="uk-margin">
+    <button class="uk-button uk-button-primary uk-width-1-1" type="submit">Log in</button>
+  </div>
+</form>
+{% endblock %}
