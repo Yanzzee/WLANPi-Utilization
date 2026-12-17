@@ -41,7 +41,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --help|-h)
       echo "Usage: sudo $0 [--fpms-backend direct|core] [--fpms-runtime standalone|managed] [--without-web] [--wheel-dir DIRECTORY]"
-      echo "Without --fpms-backend, the saved FPMS choice is preserved (initial default: direct)."
+      echo "Without --fpms-backend, the saved capture backend is preserved (initial default: core)."
       echo "Without --fpms-runtime, the saved runtime is preserved (initial default: managed)."
       echo "Installs/updates CLI, FPMS, the managed service and protected web integration by default."
       echo "--without-web skips web dependencies and route installation; existing web integration is retained."
@@ -116,8 +116,8 @@ fi
 
 echo "Utilization is installed under FPMS Apps."
 echo "CLI commands installed: wlanpi-utilization and utilization (legacy aliases retained)."
-echo "Standard CLI default: direct; select --capture-backend core explicitly."
-echo "FPMS backend configuration: /etc/wlanpi-beacon-live/fpms.json (absent means direct)."
+echo "Capture defaults to Core. Select --capture-backend direct for a single CLI capture."
+echo "Shared backend configuration: /etc/wlanpi-beacon-live/fpms.json (saved choices are preserved)."
 echo "FPMS runtime: ${FPMS_RUNTIME}. Managed mode: Left detaches; Stop Session ends capture."
 echo "Select a band, channel, then Start Session or Start + Log; Connect opens an existing session."
 if [[ "${WITH_WEB}" == true ]]; then

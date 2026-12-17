@@ -167,7 +167,7 @@ def test_backend_config_diagnostics_default_and_filter_unrelated_values(tmp_path
     path = tmp_path / 'settings.json'
     bundle = debug.Collector(tmp_path)
     debug.collect_backend_config(bundle, path)
-    assert json.loads((tmp_path / 'fpms_backend.json').read_text())['capture_backend'] == 'direct'
+    assert json.loads((tmp_path / 'fpms_backend.json').read_text())['capture_backend'] == 'core'
     path.write_text('{"capture_backend":"core","token":"must-not-archive"}')
     debug.collect_backend_config(bundle, path)
     report = (tmp_path / 'fpms_backend.json').read_text()

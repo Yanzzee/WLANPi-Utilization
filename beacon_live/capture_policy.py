@@ -10,11 +10,11 @@ import re
 
 BACKEND_CONFIG = Path('/etc/wlanpi-beacon-live/fpms.json')
 BACKEND_ENV = 'WLANPI_UTILIZATION_CAPTURE_BACKEND'
-DEFAULT_BACKEND = 'direct'
+DEFAULT_BACKEND = 'core'
 
 
 def resolve_capture_backend(explicit=None, *, config_path=None, environ=None):
-    """Explicit request > process environment > saved setting > direct."""
+    """Explicit request > process environment > saved setting > default."""
     environment = os.environ if environ is None else environ
     backend = explicit if explicit is not None else environment.get(BACKEND_ENV)
     if backend is None:

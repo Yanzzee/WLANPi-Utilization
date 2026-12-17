@@ -244,7 +244,8 @@ def test_channel_choices_and_server_validation_use_primary_band_grid(web):
         assert response.status_code == 400
     assert not service.controls
     for band, channel in (("2.4", "14"), ("5", "177"), ("6", "233")):
-        assert client.post("/utilization/api/session/start", json={"band": band, "channel": channel}, headers=headers).status_code == 202
+        assert client.post("/utilization/api/session/start", json={
+            "band": band, "channel": channel, "channel_width": "20"}, headers=headers).status_code == 202
 
 
 def test_capture_quality_preserves_owner_counts_and_reports_server_time(web):
@@ -291,7 +292,7 @@ def test_start_validates_configuration_without_exposing_paths(web, tmp_path):
     operation, values = service.controls[-1]
     assert operation == "start"
     config = values["config"]
-    assert config.capture_backend == "direct"
+    assert config.capture_backend == "core"
     assert config.channel_width is ChannelWidth.MHZ80
     assert config.stats_csv.parent == tmp_path
     assert config.beacons_jsonl.parent == tmp_path
@@ -335,7 +336,6 @@ def test_web_defaults_follow_shared_settings_and_explicit_request_wins(web, tmp_
     from beacon_live import capture_policy as policy
     service, _, client, headers = web
     path = tmp_path / 'settings.json'
-    path.write_text('{"capture_backend":"core"}')
     monkeypatch.setattr(policy, 'BACKEND_CONFIG', path)
     monkeypatch.delenv(policy.BACKEND_ENV, raising=False)
     checkbox = b'<input id="direct-capture" type="checkbox"'
@@ -347,6 +347,8 @@ def test_web_defaults_follow_shared_settings_and_explicit_request_wins(web, tmp_
     assert service.controls[-1][1]['config'].capture_backend == 'direct'
     path.write_text('{"capture_backend":"direct"}')
     assert checkbox + b' checked>' in client.get('/utilization/').data
+    assert client.post('/utilization/api/session/start', json={'band':'2.4','channel':'1'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'direct'
     path.write_text('bad JSON')
     assert client.get('/utilization/').status_code == 503
 

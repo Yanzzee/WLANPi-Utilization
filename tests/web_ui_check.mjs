@@ -139,7 +139,8 @@ export async function checkWebUi({html, source, status}) {
     assert.ok(html.includes("Strongest radio"));
     assert.ok(!html.includes("Strongest estimated radio"));
     assert.equal(elements.get("channel-width").children[0].textContent, "Band default (20 MHz)");
-    assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20", "40"]);
+    assert.equal(elements.get("direct-capture").checked, false);
+    assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20"]);
 
     // Hosts are rendered on demand from the same publication; navigation sends
     // no control, performs no capture work and does not alter graph history.
@@ -191,6 +192,7 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(choices.find(option => option.value === "5").textContent, "5 (PSC)");
     assert.equal(choices.find(option => option.value === "1").textContent, "1");
     assert.equal(choices.filter(option => option.textContent.includes("PSC")).length, 15);
+    elements.get("direct-capture").checked = true; elements.get("direct-capture").events.change();
     elements.get("band").value = "2.4"; elements.get("band").events.change();
     assert.equal(elements.get("channel").children.some(option => option.textContent.includes("PSC")), false);
     elements.get("channel").value = "6"; elements.get("channel").events.change();

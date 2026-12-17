@@ -1,6 +1,6 @@
 # Development Guide
 
-Development metadata is aligned at `2.2.0.dev0`; 2.1.0 is the released baseline.
+The release candidate is `2.2.0rc1`; 2.1.0 is the released baseline.
 The [current roadmap](roadmap.md) defines Core expansion and default support.
 Use the [release checks](release-2.1.0.md#final-release-checks)
 and [managed runtime history](managed-runtime-roadmap.md) for completed evidence.
@@ -115,16 +115,15 @@ the application package; `--wheel-dir` supports offline runtime installation.
 Copied CLI entrypoints have a main guard so Core's spawn worker can import them
 without relaunching capture. Backend resolution is shared across CLI, web,
 managed sessions and FPMS: explicit request, process environment, saved
-`capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`, then direct. The installer
+`capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`, then Core. The installer
 copies the standard-library-only `capture_policy.py` beside the FPMS adapter as
 `channel_utilization_policy.py`, within the same validation/rollback transaction.
 FPMS does not import the app/analyzer in its interpreter. Runtime mode stays an
 FPMS-specific setting. See [Core installed-path testing](core-capture-evaluation.md#test-the-installed-core-path).
-Direct remains the fallback default; saved/explicit Core selection is honored.
-The [next-phase roadmap](roadmap.md) targets Core as the supported WLAN Pi default
-after capability, lifecycle and subscription acceptance. Keep the local radio
-guard until equivalent Core services exist. The [Core evaluation](core-capture-evaluation.md)
-records the existing backend and pinned upstream gaps.
+The [roadmap](roadmap.md) tracks release-candidate acceptance and external-stream
+subscription as a follow-up. Keep the local radio guard until equivalent Core
+services exist. The [Core evaluation](core-capture-evaluation.md) records the
+backend and pinned upstream gaps.
 
 ## Repository map
 

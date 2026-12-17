@@ -2,9 +2,9 @@
 
 The v2.1.0 service gives web, CLI and FPMS consumers one capture owner
 and the same analyzer publications. Managed mode is the default for new FPMS
-installs; saved explicit standalone settings are preserved. Direct capture
-remains the default provider; Core remains an
-explicit optional provider. The preferred commands and every app title use
+installs; saved explicit standalone settings are preserved. In `2.2.0rc1`,
+new captures default to Core and honor saved backend choices. The preferred
+commands and every app title use
 **Utilization**. `wlanpi-beacon-live` and `beacon-live` remain executable
 compatibility aliases. New generated logs use the `utilization_` filename
 prefix. Existing package, installation, configuration, and log directories

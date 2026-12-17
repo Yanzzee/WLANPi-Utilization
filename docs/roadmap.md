@@ -1,9 +1,10 @@
 # Utilization roadmap
 
-Updated October 31, 2026. The current phase is **wlanpi-core expansion and default
-support**. Its proposed release target is **2.2.0**; implementation now uses
-`2.2.0.dev0`. The released baseline is 2.1.0. Direct capture remains the default
-until the implementation and acceptance gates below are complete.
+Updated December 17, 2026. The current phase is **wlanpi-core expansion and default
+support**. The **2.2.0** target makes Core the default for new Utilization-owned
+captures on supported WLAN Pi installations. The `2.2.0rc1` checkout enables
+that default for device acceptance. The released baseline is 2.1.0.
+External-stream subscription is follow-up work.
 
 ## Completed baseline
 
@@ -14,8 +15,8 @@ External WiFi-Beacon-analysis validation remains deferred.
 
 Remote refs checked October 30 confirm `v2.1.0` at `83f25de` and `main` at
 `87b4f85`, after the release merge. A Git tag does not establish GitHub release
-assets or PyPI publication. Development package metadata is now aligned at
-2.2.0.dev0; the tagged 2.1.0 baseline is unchanged.
+assets or PyPI publication. Package metadata for the candidate is aligned at
+`2.2.0rc1`.
 
 Use the [2.1.0 release notes](release-2.1.0.md) for delivered behavior, the
 [managed runtime history](managed-runtime-roadmap.md) for implementation and
@@ -29,8 +30,7 @@ Use **2.2.0** for expanded Core support and the default transition while
 preserving explicit direct capture, existing commands/configuration and metric
 contracts. This is a minor feature release under
 [Semantic Versioning](https://semver.org/). `pyproject.toml`, `setup.py` and
-`beacon_live.__version__` now agree at `2.2.0.dev0`; use
-`2.2.0rc1` for release-candidate device acceptance and `2.2.0` for the accepted
+`beacon_live.__version__` agree at `2.2.0rc1`; use `2.2.0` for the accepted
 release. Reassess major-version requirements if the scope removes supported
 commands, configuration or direct operation.
 
@@ -63,11 +63,15 @@ upstream references are in the [Core evaluation](core-capture-evaluation.md).
 
 ## Ordered Core milestones
 
-Milestone 1 has a reviewed source contract, CI implementation and device matrix.
-Current-image inventory remains pending. Milestone 2 implementation and local
-acceptance are complete; Pi acceptance remains pending. Milestones 3–6 remain
-unimplemented.
-No backend default has changed.
+Milestone 1 has a reviewed source contract, a CI workflow and device evidence
+for Core 2.4.13. Milestone 2 has verified Core auto discovery and device tuning.
+Milestone 3 has Pi 4/5
+evidence for start/stop, busy-radio rejection, Core restart recovery, and
+logging/beacon export. A managed Core run at 2.4 GHz/20 MHz passed full-packet
+retry/QBSS parity and verified radio restoration after normal stop. The
+[device matrix](core-device-matrix.md) records detailed results and remaining
+coverage. Milestone 4 now has a Core-default candidate for install and migration
+tests.
 
 Every milestone preserves the [architecture rules](../AGENTS.md): one capture
 and analyzer, shared immutable snapshots and 120-second history, automatic BSSID
@@ -80,7 +84,8 @@ Consumers continue rendering published metrics without independent aggregation.
 - [ ] Verify the installed Core/API version and shipped capture protocol; record
   a minimum supported version and tested revisions. **Source review complete:**
   [support contract](core-support.md) records the 2.4.8-1 device-tested floor and
-  current `63c5e7e` source review. Installed-image inventory/probe is still pending.
+  `63c5e7e` source review. The installed Core 2.4.13 build is recorded with verified
+  capture. Detailed adapter/driver inventory and standalone probe output are open.
 - [x] Define supported interfaces, namespaces, bands, primary channels, widths,
   centers, credentials/certificate handling, and local radio responsibilities.
   Use available capability data and explicit tested limits rather than assuming
@@ -96,8 +101,8 @@ The [support contract](core-support.md) distinguishes upstream API availability
 from app support and physical acceptance. The [device matrix](core-device-matrix.md)
 preserves prior limited evidence and supplies the current-image inventory steps
 and run record. CI is defined in `.github/workflows/ci.yml` and uses
-`scripts/run_ci.py`; local validation is recorded in the support contract. Its
-first hosted GitHub execution remains pending a push/PR.
+`scripts/run_ci.py`. Hosted validation passed on the
+[milestone 2 commit](https://github.com/Yanzzee/WLANPi-Utilization/actions/runs/49361764352).
 
 **Exit:** an explicit support matrix and repeatable baseline distinguish app
 work from upstream Core requirements. No new metric or display is prerequisite.
@@ -119,8 +124,9 @@ work from upstream Core requirements. No new metric or display is prerequisite.
 decoder fixtures and both frontend logic modes. Core stays opt-in with 20/80 MHz
 support. Shared saved backend choices now apply to CLI/web too. Details and
 migration behavior are in the [support contract](core-support.md#milestone-2-implementation-and-validation).
-On-Pi setup/discovery/readback/upgrade acceptance remains pending in the
-[device matrix](core-device-matrix.md). No new physical result is claimed.
+The [device matrix](core-device-matrix.md) records verified 2.4 GHz tuning in
+the attached logs and tracks the remaining on-Pi setup/discovery/readback cases.
+Default migration is covered in milestone 4.
 
 **Exit:** setup cannot advertise a configuration that its selected backend is
 known to reject, and accepted captures have verified actual source/tuning.
@@ -133,15 +139,42 @@ known to reject, and accepted captures have verified actual source/tuning.
 - [ ] Exercise failed tuning/startup, busy radios, Core restart/disconnect,
   authentication/certificate failures, SIGTERM/service shutdown, decoder
   failure/backpressure and adapter removal. Define owner-death recovery limits.
+  The device matrix records busy-radio rejection and a Core restart with
+  visible failure, verified radio restoration and a successful fresh start.
 - [ ] Compare completed interior retry/QBSS intervals and packet/export fidelity
   using the same saved stream. Keep unavailable drop evidence distinct from zero.
+  The December 17 2.4 GHz/20 MHz managed Core run matched all 88 complete
+  interior seconds. See the [device matrix](core-device-matrix.md).
 - [ ] Measure capture-to-display delay, throughput, CPU/RAM and buffering on Pi
   4/5 under sustained comparable traffic, with export and consumers enabled.
 
 **Exit:** the supported matrix has saved evidence of correct metrics, bounded
 failure behavior and restoration. A smoother display alone is insufficient.
 
-### 4 Add compatible read-only subscription
+### 4 Enable Core by default and release
+
+- [x] Use Core for new Utilization-owned captures in the release candidate
+  on supported WLAN Pi installations when no explicit, environment or saved
+  backend is set. Apply this across web, CLI, FPMS and the managed owner.
+- [ ] Preserve saved explicit backend choices; define migration for existing
+  installations and test fresh install, upgrade, reinstall and reboot.
+- [ ] Retain explicit direct capture and hardware-free replay. Core errors
+  produce a clear failure and recovery guidance, with no silent direct fallback.
+- [ ] Align versions and operating/release docs, run final regressions and the
+  device matrix, then tag the exact accepted release commit.
+
+For candidate acceptance, use the
+[default migration procedure](core-capture-evaluation.md#verify-the-core-default-on-a-fresh-install-and-upgrade).
+The local candidate gate passed 1,022 pytest cases without skips, all four
+decoder fixtures, and both frontend modes. The two existing fork warnings
+remain. Device migration is the next acceptance check.
+
+**Exit:** Core is the documented and tested default within its declared support
+contract. Unsupported hardware/channel features remain explicit.
+
+## Core follow-up work
+
+### Add compatible read-only subscription
 
 - [ ] Discover and explicitly join a matching Core stream with exactly one
   source, one fixed channel, verified namespace/tuning and an empty filter.
@@ -158,22 +191,7 @@ failure behavior and restoration. A smoother display alone is insufficient.
 **Exit:** sharing is useful without transferring or interfering with ownership.
 Another tool's compatible session is reused only through the supported policy.
 
-### 5 Enable Core by default and release
-
-- [ ] After milestones 1–4 pass, default new supported WLAN Pi installations
-  and unspecified backend requests to Core consistently across web, CLI, FPMS
-  and the managed owner.
-- [ ] Preserve saved explicit backend choices; define migration for existing
-  installations and test fresh install, upgrade, reinstall and reboot.
-- [ ] Retain explicit direct capture and hardware-free replay. Core errors
-  produce a clear failure and recovery guidance, with no silent direct fallback.
-- [ ] Align versions and operating/release docs, run final regressions and the
-  device matrix, then tag the exact accepted release commit.
-
-**Exit:** Core is the documented and tested default within its declared support
-contract. Unsupported hardware/channel features remain explicit.
-
-### 6 Extend Core radio lifecycle APIs
+### Extend Core radio lifecycle APIs
 
 - [ ] Agree upstream contracts for whole-radio reservation, saved-state
   preparation/restoration, identity and administrative-state readback, survey
@@ -183,10 +201,9 @@ contract. Unsupported hardware/channel features remain explicit.
 - [ ] Test conflicts involving sibling interfaces and cooperating tools, lease
   release, restoration failures and recovery without disturbing a new owner.
 
-This upstream track can proceed alongside milestones 1–5 and can continue after
-2.2.0. Complete API-managed radio operation is not a prerequisite for Core-default
-capture while Utilization retains its tested local safeguards. A Core interface
-claim must not be presented as exclusive control over every tool on the system.
+This upstream track can proceed alongside the 2.2.0 milestones and continue
+after release. Core-default capture uses Utilization's local radio safeguards
+until the upstream lifecycle services are available and tested.
 
 ## Later work
 

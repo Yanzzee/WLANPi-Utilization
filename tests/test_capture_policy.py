@@ -18,13 +18,15 @@ def settings(tmp_path, monkeypatch):
 
 
 def test_settings_precedence_and_invalid_settings_never_fall_back(settings, monkeypatch):
-    assert policy.resolve_capture_backend() == 'direct'
-    settings.write_text('{"capture_backend":"core"}')
     assert policy.resolve_capture_backend() == 'core'
     assert LiveSessionConfig().capture_backend == 'core'
-    monkeypatch.setenv(policy.BACKEND_ENV, 'direct')
+    settings.write_text('{"runtime_mode":"managed"}')
+    assert policy.resolve_capture_backend() == 'core'
+    settings.write_text('{"capture_backend":"direct"}')
     assert LiveSessionConfig().capture_backend == 'direct'
-    assert policy.resolve_capture_backend('core') == 'core'
+    monkeypatch.setenv(policy.BACKEND_ENV, 'core')
+    assert LiveSessionConfig().capture_backend == 'core'
+    assert policy.resolve_capture_backend('direct') == 'direct'
     monkeypatch.setenv(policy.BACKEND_ENV, 'invalid')
     with pytest.raises(ValueError):
         LiveSessionConfig()
@@ -43,17 +45,19 @@ def test_bad_saved_settings_fail_closed(settings, value):
         policy.resolve_capture_backend()
 
 
-def test_cli_and_managed_requests_use_same_saved_setting(settings, monkeypatch):
+def test_cli_and_managed_requests_use_same_default_and_saved_setting(settings, monkeypatch):
     from beacon_live.cli import main
-    settings.write_text('{"capture_backend":"core"}')
     calls = []
     monkeypatch.setattr('beacon_live.cli.run_live', lambda **kw: calls.append(kw) or 0)
     monkeypatch.setattr('beacon_live.service_client.managed_live', lambda options, **kw: calls.append(options) or 0)
-    for mode in ('--standalone', '--managed'):
-        assert main(['live', mode, '--band', '2.4', '--channel', '1']) == 0
-        assert calls[-1]['capture_backend'] == 'core'
-        assert main(['live', mode, '--capture-backend', 'direct']) == 0
-        assert calls[-1]['capture_backend'] == 'direct'
+    for expected in ('core', 'direct'):
+        if expected == 'direct':
+            settings.write_text('{"capture_backend":"direct"}')
+        for mode in ('--standalone', '--managed'):
+            assert main(['live', mode, '--band', '2.4', '--channel', '1']) == 0
+            assert calls[-1]['capture_backend'] == expected
+            assert main(['live', mode, '--capture-backend', 'direct']) == 0
+            assert calls[-1]['capture_backend'] == 'direct'
 
 
 @pytest.mark.parametrize('frequency', [5765, 5785, 5805, 5845, 5865, 5885])

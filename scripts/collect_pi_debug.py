@@ -18,6 +18,7 @@ import tempfile
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from beacon_live.capture_policy import DEFAULT_BACKEND
 from beacon_live.parser import TSHARK_FRAME_FIELD_NAMES, TSHARK_OPTIONAL_FRAME_FIELD_NAMES, TSHARK_REQUIRED_FRAME_FIELD_NAMES
 from scripts.patch_wlanpi_fpms import FPMSInstallError, _find_fpms_package
 from scripts.pi_web_preflight import inspect as inspect_web_integration
@@ -147,11 +148,11 @@ def collect_deployment(bundle: Collector, package: Path | None, app_python: Path
 
 
 def collect_backend_config(bundle: Collector, path=Path('/etc/wlanpi-beacon-live/fpms.json')):
-    report = {'path': str(path), 'capture_backend': 'direct', 'runtime_mode': 'standalone', 'source': 'default'}
+    report = {'path': str(path), 'capture_backend': DEFAULT_BACKEND, 'runtime_mode': 'standalone', 'source': 'default'}
     status = 'ok'
     try:
         settings = json.loads(path.read_text())
-        backend = settings.get('capture_backend', 'direct')
+        backend = settings.get('capture_backend', DEFAULT_BACKEND)
         if not isinstance(backend, str) or backend not in {'direct', 'core'}:
             raise ValueError('invalid capture_backend')
         runtime_mode = settings.get('runtime_mode', 'standalone')

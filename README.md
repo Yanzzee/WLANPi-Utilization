@@ -2,10 +2,9 @@
 
 **2.1.0** adds one managed capture session shared by web, CLI and FPMS,
 authenticated WLAN Pi Apps access, a Hosts table, and beacon-only pcapng export.
-See the [2.1.0 release notes](docs/release-2.1.0.md). The next phase is
-[wlanpi-core expansion and default support](docs/roadmap.md), proposed for 2.2.0.
-Development builds now identify as `2.2.0.dev0`; the Core default transition is
-still pending acceptance.
+See the [2.1.0 release notes](docs/release-2.1.0.md). The `2.2.0rc1` release
+candidate defaults new Utilization-owned captures to Core on supported WLAN Pi
+installations. See the [2.2.0 roadmap](docs/roadmap.md) for acceptance status.
 
 Utilization is a live 802.11 beacon and channel analyzer for WLAN Pi
 hardware. It uses one fixed capture definition for the run: 20 MHz by default
@@ -83,26 +82,21 @@ It also installs the pinned Core WebSocket client (`websockets 15.0.1`) into
 the app environment. This downloads a runtime wheel on first installation;
 for an offline Pi, pass `--wheel-dir DIRECTORY` containing a compatible wheel.
 
-**Direct capture is the 2.1.0 default.** The next phase targets Core as the
-default on supported WLAN Pi installations after compatibility, lifecycle and
-sharing acceptance. This planned change is not enabled yet. The current Core
-backend is an explicit opt-in, is owner-only and still uses local radio safety
-and restoration. See the [current roadmap](docs/roadmap.md) and
-[Core support and acceptance](docs/core-capture-evaluation.md).
-To opt FPMS into Core capture:
+**Core is the default in `2.2.0rc1`.** It applies to new captures when no
+backend has been selected. Utilization still handles local radio safety and
+restoration. Use [Direct capture](docs/core-support.md) for radios and widths
+outside the Core support contract. To save Direct for CLI, WebUI and FPMS:
 
 ```bash
-sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend core
+sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend direct
 ```
 
 This saves `capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`. Reinstalling
-without that option preserves the choice. Use `--fpms-backend direct` to switch
-back. During 2.2.0 development, that saved backend choice is shared by FPMS,
-CLI and web starts. Precedence is an explicit request or `--capture-backend`,
-then the process's `WLANPI_UTILIZATION_CAPTURE_BACKEND` environment setting,
-then the saved backend, then direct. Invalid effective settings fail instead
-of selecting direct capture. Existing installations with saved Core selection
-will therefore also select Core for unspecified CLI/web starts after upgrading.
+without that option preserves a saved Direct or Core choice. An upgrade with
+no saved backend uses Core. Precedence is an explicit request or
+`--capture-backend`, the process's `WLANPI_UTILIZATION_CAPTURE_BACKEND`
+environment setting, the saved backend, then Core. Invalid settings and Core
+failures are reported to the user.
 Use `--capture-backend direct` or check **Use direct capture** in web setup to
 select Direct for that session. Uncheck it to select Core in web setup.
 To select Core explicitly from the CLI:

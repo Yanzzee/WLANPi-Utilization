@@ -40,7 +40,7 @@ ACTIVE_PHASES = frozenset({SessionPhase.STARTING, SessionPhase.RUNNING, SessionP
 
 @dataclass(frozen=True)
 class LiveSessionConfig:
-    """Explicit source/logging choices; direct capture remains the default."""
+    """Capture source and logging choices for an application session."""
 
     iface: str = "auto"
     netns: str | None = None

@@ -1,8 +1,8 @@
 # Beacon pcapng export
 
 Managed web/CLI/FPMS sessions now support beacon-only pcapng export from the
-same packet source used for live analysis. Direct remains the default; Core is
-optional. Export starts only when requested. Starting/stopping export does not
+same packet source used for live analysis. Export works with Core and Direct
+and starts only when requested. Starting/stopping export does not
 restart capture, retune the radio, replace the analyzer or reset history.
 
 ## Live controls and downloads

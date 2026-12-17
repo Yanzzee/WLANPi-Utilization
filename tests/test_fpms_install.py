@@ -111,14 +111,18 @@ def test_backend_selection_is_persistent_and_preserves_other_configuration(packa
     assert json.loads(config.read_text())['capture_backend'] == 'direct'
 
 
-def test_managed_runtime_selection_preserves_backend_and_survives_reinstall(package, tmp_path):
+@pytest.mark.parametrize("backend", [None, "core", "direct"])
+def test_managed_runtime_selection_preserves_backend_and_survives_reinstall(package, tmp_path, backend):
+    from beacon_live.capture_policy import resolve_capture_backend
+
     config = tmp_path / "fpms.json"
-    config.write_text('{"capture_backend":"core","other_setting":42}')
-    patcher.install_fpms(package, ADAPTER, runtime_mode="managed", backend_config=config)
-    expected = {"runtime_mode": "managed", "capture_backend": "core", "other_setting": 42}
-    assert json.loads(config.read_text()) == expected
-    patcher.install_fpms(package, ADAPTER, backend_config=config)
-    assert json.loads(config.read_text()) == expected
+    saved = {"capture_backend": backend, "other_setting": 42} if backend else {}
+    if saved:
+        config.write_text(json.dumps(saved))
+    for _ in range(2):
+        patcher.install_fpms(package, ADAPTER, runtime_mode="managed", backend_config=config)
+        assert json.loads(config.read_text()) == saved | {"runtime_mode": "managed"}
+        assert resolve_capture_backend(config_path=config, environ={}) == (backend or "core")
 
 
 @pytest.mark.parametrize('previous', [None, b'{"capture_backend":"direct"}\n'])

@@ -90,15 +90,14 @@ The phy lock is advisory and currently shared only by Utilization. External
 tools can still start or retune after preflight; avoid starting another tool on
 that radio during capture. Core already exposes an authenticated capture
 WebSocket with one owner and read-only subscribers; the current direct backend
-does not participate in that session manager. Direct capture is the 2.1.0
-default; Core remains an explicit opt-in in the current implementation.
-An explicit `--capture-backend core` owner prototype now delegates one fixed,
+does not participate in that session manager. Core is the `2.2.0rc1` default
+for new Utilization-owned captures. The Core backend delegates one fixed,
 unfiltered capture to Core and decodes its PCAPNG through `tshark -r -` into
 this same analyzer. It verifies Core's source/namespace and actual tuning,
 keeps transport/JWT state in a spawn worker, and stops Core before guarded
 local radio restoration. The integration supports 20/80 MHz. Backend settings
 are shared across entrypoints: explicit request, process environment, saved
-backend, then direct. Authenticated Core metadata selects compatible automatic
+backend, then Core. Authenticated Core metadata selects compatible automatic
 sources; complete API channel readback verifies actual tuning, with local `iw`
 fallback for incomplete channel fields. Compatible read-only
 subscription is future work. See [Core support and acceptance](core-capture-evaluation.md).

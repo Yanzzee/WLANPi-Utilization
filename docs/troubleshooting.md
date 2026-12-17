@@ -156,8 +156,8 @@ Python; the `core` extra supplies websockets 15.0.1, and `dev` adds pytest.
 
 ## Core capture installation and selection
 
-Direct capture is the recommended CLI/FPMS default. Core is an explicit optional
-backend; its errors do not trigger an automatic direct capture. See
+Core is the `2.2.0rc1` default for new CLI, WebUI and FPMS captures. For a
+capture outside the Core support contract, select Direct explicitly. See
 [the backend decision and limitations](core-capture-evaluation.md).
 
 The normal FPMS installer installs the client in `/opt/wlanpi-beacon-live`.
@@ -167,17 +167,17 @@ the app files or changing FPMS selection. It never installs into Core's venv
 or system Python.
 
 ```bash
-sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend core
+sudo ./scripts/install_wlanpi_fpms.sh
 sudo cat /etc/wlanpi-beacon-live/fpms.json
 /opt/wlanpi-beacon-live/bin/python -I -c \
   'import websockets; print(websockets.__version__, websockets.__file__)'
 ```
 
-The saved setting applies to FPMS launches only and survives reinstallation
-without a backend flag. `WLANPI_UTILIZATION_CAPTURE_BACKEND` in the service
-environment overrides it. Use `--fpms-backend direct` to switch back; absent
-configuration initially means direct. Invalid settings are rejected before
-capture rather than silently using direct.
+The saved setting applies to CLI, WebUI and FPMS and survives reinstallation
+without a backend flag. `WLANPI_UTILIZATION_CAPTURE_BACKEND` in the process
+environment overrides it. Use `--fpms-backend direct` to save Direct or
+`--capture-backend direct` for one CLI capture. Invalid settings are rejected
+before capture.
 
 For the installed CLI, explicitly pass `--capture-backend core`. Core starts
 write `Capture backend: core` to stderr/the FPMS journal. Certificate, endpoint

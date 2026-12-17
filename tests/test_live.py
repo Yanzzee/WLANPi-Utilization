@@ -51,6 +51,8 @@ from beacon_live.channel import CoverageDecision
 
 @pytest.fixture(autouse=True)
 def hardware_free_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    # This module simulates the direct radio and TShark process.
+    monkeypatch.setenv("WLANPI_UTILIZATION_CAPTURE_BACKEND", "direct")
     monkeypatch.setattr(live, "available_tshark_fields", lambda: frozenset(TSHARK_FRAME_FIELD_NAMES))
     monkeypatch.setattr(
         "beacon_live.live.discover_capture_target",

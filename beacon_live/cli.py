@@ -139,9 +139,7 @@ def _run_live_command(
         if args.netns is not None:
             live_options["netns"] = args.netns
         from beacon_live.capture_policy import resolve_capture_backend
-        backend = resolve_capture_backend(args.capture_backend)
-        if backend != "direct" or args.capture_backend is not None:
-            live_options["capture_backend"] = backend
+        live_options["capture_backend"] = resolve_capture_backend(args.capture_backend)
         if args.core_diagnostics is not None:
             live_options["core_diagnostics_path"] = args.core_diagnostics
         if args.channel_width != "auto":
@@ -346,11 +344,13 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--capture-backend", choices=("direct", "core"), default=None,
         help="Capture provider. Use --managed to share the session with WebUI and FPMS. "
-             "An explicit provider overrides the environment and saved setting.",
+             "An explicit provider overrides the environment and saved setting. "
+             "Unconfigured installations use Core.",
     )
     parser.add_argument(
-        "--core-diagnostics", type=Path,
-        help="Core prototype: JSON transport counters and before/after radio verification.",
+        "--core-diagnostics", type=Path, metavar="JSON_FILE",
+        help="Write Core transport counters and before/after radio verification to this JSON file. "
+             "Requires the Core backend.",
     )
     parser.add_argument(
         "--iface",
@@ -406,9 +406,10 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--raw-pcapng",
         type=Path,
+        metavar="PCAPNG_FILE",
         help=(
-            "Save full packets from the same capture stream used by live "
-            "analysis, plus a .json diagnostic sidecar."
+            "Write full packets from the live analysis stream to this PCAPNG file, "
+            "plus a .json sidecar. Cannot be combined with --beacon-pcapng."
         ),
     )
     parser.add_argument(

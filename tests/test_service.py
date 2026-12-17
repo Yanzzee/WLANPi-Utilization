@@ -164,7 +164,7 @@ def restart(client, settings):
 @pytest.mark.parametrize("iface", ["fail", "crash"])
 def test_owner_failure_is_visible_and_service_allows_a_new_session(service, tmp_path, iface):
     client, process = service
-    started = client.ensure(config(tmp_path, iface=iface))
+    started = client.ensure(config(tmp_path, iface=iface, capture_backend="direct"))
     failed = until(client, lambda pub: pub.phase is SessionPhase.FAILED)
     assert failed.session_id == started.session_id
     assert failed.error

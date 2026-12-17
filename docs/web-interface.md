@@ -3,7 +3,7 @@
 The v2.1.0 web interface uses the managed session at
 `/utilization/`. It provides current metrics, six shared-history graphs,
 sortable BSSID and Hosts tables, explicit session/logging controls, and closed
-CSV/JSONL and beacon pcapng downloads. Direct capture remains the default; Core is optional.
+CSV/JSONL and beacon pcapng downloads. In `2.2.0rc1`, new captures default to Core.
 
 The application uses native dark styling by default, including graphs, tables,
 session setup, controls and status messages. It stays dark regardless of browser
@@ -80,7 +80,7 @@ The page embeds the current publication at load and immediately displays an
 existing session's ID, phase and retained history before the first poll returns.
 Band/channel/width apply only to a new session. Check **Use direct capture** for
 Direct, or uncheck it for Core. The checkbox initially follows the web service
-environment, then the shared saved setting, then Direct. Its state selects the
+environment, then the shared saved setting, then Core. Its state selects the
 backend for the new session. Advanced source fields offer interface and namespace
 discovery. Core limits widths to 20/80 MHz and interfaces to existing
 `wlanpiN` monitors.
