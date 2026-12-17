@@ -167,7 +167,8 @@ For candidate acceptance, use the
 [default migration procedure](core-capture-evaluation.md#verify-the-core-default-on-a-fresh-install-and-upgrade).
 The local candidate gate passed 1,022 pytest cases without skips, all four
 decoder fixtures, and both frontend modes. The two existing fork warnings
-remain. Device migration is the next acceptance check.
+remain. The user confirmed the Core default on their existing installation.
+The [device matrix](core-device-matrix.md) tracks the remaining migration cases.
 
 **Exit:** Core is the documented and tested default within its declared support
 contract. Unsupported hardware/channel features remain explicit.

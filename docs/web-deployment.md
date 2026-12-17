@@ -25,10 +25,10 @@ sudo ./scripts/install_wlanpi_fpms.sh
 This installs CLI/FPMS, the managed broker, web dependencies, Apps card, protected
 route and web service. It first validates the supported platform without writes,
 then installs application components and applies protected web integration.
-Saved backend/runtime choices are preserved; new FPMS installs default to managed
-direct capture. `--with-web` remains accepted for older instructions. Explicit
-`--without-web` skips web dependencies and integration without removing an
-existing route.
+Saved backend/runtime choices are preserved. New FPMS installs default to
+managed mode and Core capture in `2.2.0rc1`. `--with-web` remains accepted for
+older instructions. `--without-web` skips web dependencies and integration
+while retaining an existing route.
 
 The application installer restarts the capture broker and FPMS. Stop any
 active capture normally before this application update. If a manual
@@ -44,11 +44,12 @@ sudo python3 scripts/install_web_integration.py
 ```
 
 `--check` reads files and prepares the proposal without writing files or
-operating services. Installation also checks the app dependencies, existing
-Nginx syntax, the `www-data` Nginx worker identity and WebUI graceful-reload
-support before changing files. An unsupported platform revision stops with an
-error; collect `sudo python3 scripts/pi_web_preflight.py` for review rather
-than editing the authentication checks.
+operating services. The web-only installer also updates an existing Apps card,
+including its icon, without interrupting capture. Installation checks the app
+dependencies, Nginx syntax, the `www-data` Nginx worker identity and WebUI
+graceful-reload support before changing files. If an unsupported platform
+revision stops the install, collect `sudo python3 scripts/pi_web_preflight.py`
+for review.
 
 From another computer on the same reachable network, open
 `https://wlanpi-r5.local/`, sign in normally, and choose **Apps → Utilization**.

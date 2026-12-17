@@ -2,6 +2,7 @@
 import ast
 import hashlib
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -164,6 +165,34 @@ def test_reinstall_repairs_platform_files_replaced_by_package_update_and_keeps_t
     assert nginx.read_text().count("# BEGIN Utilization managed web route") == 1
     assert (config / "web-proxy.token").read_text().strip() == first.token
     assert system.active and system.enabled
+
+
+def test_reinstall_replaces_legacy_utilization_icon_without_changing_other_cards(platform):
+    package, nginx, _, _ = platform
+    cards = package / "templates/partials/apps_cards.html"
+    receiver = '<span class="app-icon" uk-icon="icon: receiver; ratio: 1.6"></span>'
+    original_cards = cards.read_text().replace("Existing custom card", receiver + "Kismet")
+    cards.write_text(original_cards)
+    plan = install.prepare(*platform)
+    updated = plan.files[cards].content.decode()
+    legacy = re.sub(r'<span class="app-icon" aria-hidden="true">.*?</span>', receiver, updated, count=1, flags=re.S)
+    assert legacy.count(receiver) == 2
+    plan.files[cards] = install.FileState(legacy.encode(), plan.files[cards].mode)
+    system = System()
+    install.apply(plan, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    original_route = nginx.read_bytes()
+    system.calls.clear()
+
+    install.apply(install.prepare(*platform), webui_service="wlanpi-webui.service",
+                  runner=system, ready=lambda *args: None)
+    assert cards.read_text() == updated
+    assert updated.count(receiver) == 1
+    assert updated.count('<svg width="32" height="32"') == 1
+    assert install.strip_managed(updated, "card") == original_cards
+    assert nginx.read_bytes() == original_route
+    assert [call for call in system.calls if call[1] in {"restart", "reload"}] == [
+        ["systemctl", "reload", "wlanpi-webui.service"],
+    ]
 
 
 @pytest.mark.parametrize("change", ["auth", "freshness", "nginx", "markers", "token", "unit"])

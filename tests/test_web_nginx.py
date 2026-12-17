@@ -211,6 +211,7 @@ http {{
                                              "csrf_token": csrf})[0] == 302
             status, _, apps = exchange("/apps")
             assert status == 200 and apps.count(b'href="/utilization/"') == 1
+            assert b'<svg width="32" height="32" viewBox="0 0 20 20"' in apps
             href = re.search(rb'href="(/utilization/)" hx-boost="false"', apps)[1].decode()
             status, _, page = exchange(href)
             assert status == 200 and b"<title>Utilization</title>" in page

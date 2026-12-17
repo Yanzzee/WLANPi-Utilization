@@ -41,7 +41,7 @@ individual cases in the 2.2.0 device matrix.
 | Busy radio | Reject a second Utilization capture and a start while an external tool owns the test radio | Both tested cases passed on Pi 5 (`phy0` lock and `tcpdump`) |
 | Core restart/disconnect | Report the failure, verify radio restoration and start a fresh Core capture | Passed for the tested Core restart. Failure and restoration confirmed by the diagnostic repeat, fresh start confirmed by the earlier run. |
 | Other failures | Tune/start failure, auth/TLS failure, decoder stall, adapter removal | Pending |
-| Default migration | Fresh install, explicit saved direct/Core, upgrade/reinstall/reboot | Shared Core default implemented in `2.2.0rc1`; device migration pending |
+| Default migration | Fresh install, explicit saved Direct/Core, upgrade/reinstall/reboot | User confirmed the `2.2.0rc1` Core default works on their existing installation. Fresh-image and saved-choice reboot cases have no device results in this matrix. |
 
 ## Record for each run
 
