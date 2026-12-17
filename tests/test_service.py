@@ -457,6 +457,36 @@ def test_large_partial_write_retains_only_one_pending_latest_publication():
         receiver.close()
 
 
+@pytest.mark.parametrize("backend", ["core", "direct"])
+def test_web_displays_a_managed_cli_start_for_either_backend(service, tmp_path, backend):
+    pytest.importorskip("flask")
+    from beacon_live.web import create_app
+
+    owner, _ = service
+    web = create_app(client=owner, log_directory=tmp_path).test_client()
+    status_url = "/utilization/api/status"
+    assert web.get(status_url).json["publication"]["phase"] == "idle"
+    started = subprocess.run(
+        [sys.executable, "-m", "beacon_live.device", "--managed", "--start-only",
+         "--capture-backend", backend, "--band", "2.4", "--channel", "1",
+         "--log-dir", str(tmp_path), "--service-socket", str(owner.socket_path)],
+        capture_output=True, text=True, timeout=5,
+    )
+    assert started.returncode == 0, started.stderr
+    session = until(owner, lambda pub: pub.phase is SessionPhase.RUNNING and bool(pub.completed_stats))
+    deadline = time.monotonic() + 5
+    while True:
+        publication = web.get(status_url).json["publication"]
+        if publication["phase"] == "running":
+            break
+        assert time.monotonic() < deadline, publication
+        time.sleep(.02)
+    assert publication["session_id"] == session.session_id
+    assert publication["config"]["capture_backend"] == backend
+    assert publication["completed_stats"]
+    owner.stop(session.session_id)
+
+
 def test_web_clients_share_real_service_and_download_closed_logs(service, tmp_path):
     pytest.importorskip("flask", reason="Install the optional web extra")
     import re

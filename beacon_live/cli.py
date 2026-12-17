@@ -211,6 +211,8 @@ def _run_live_command(
                 except ServiceError as error:
                     print(str(error), file=sys.stderr)
                     return 1
+            print("Starting a foreground capture. Use --managed to share it with WebUI and FPMS.",
+                  file=sys.stderr, flush=True)
         return run_live(**live_options)
     except ValueError as exc:
         parser.error(f"{command_prefix}{exc}")
@@ -343,7 +345,8 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
                         help="Local Utilization service socket.")
     parser.add_argument(
         "--capture-backend", choices=("direct", "core"), default=None,
-        help="Capture provider: explicit option overrides environment, saved backend setting, then direct.",
+        help="Capture provider. Use --managed to share the session with WebUI and FPMS. "
+             "An explicit provider overrides the environment and saved setting.",
     )
     parser.add_argument(
         "--core-diagnostics", type=Path,

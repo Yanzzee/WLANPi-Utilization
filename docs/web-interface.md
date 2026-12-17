@@ -42,6 +42,11 @@ supports offline installation when that directory contains all required Core
 and web dependency wheels. New FPMS installations use managed attachment;
 CLI capture attaches to an active managed session and otherwise starts foreground
 capture unless requested with `--managed`.
+If the CLI shows live metrics while the web page is idle, check
+`sudo wlanpi-utilization session status --summary`. A foreground capture
+publishes only to its local renderer. Stop it with Ctrl+C, then start a shared
+session with `sudo wlanpi-utilization --managed --band 5 --channel 36`.
+Use the same `--service-socket` for CLI and web if you override the default.
 
 The web server stays in the foreground and binds `127.0.0.1:8765`. From a
 laptop, leave this SSH tunnel running:
@@ -73,11 +78,12 @@ Opening a page reads the service; an idle service stays idle. Choose **Start
 session** explicitly, or start through managed CLI/FPMS and open the page later.
 The page embeds the current publication at load and immediately displays an
 existing session's ID, phase and retained history before the first poll returns.
-Band/channel/width apply only to a new session. Advanced source fields offer
-the existing automatic interface/namespace discovery and optional Core backend.
-The backend initially follows process environment, then the shared saved setting,
-then direct; submitting the form makes its displayed choice explicit. Core
-selection limits widths to 20/80 MHz and interfaces to existing `wlanpiN` monitors.
+Band/channel/width apply only to a new session. Check **Use direct capture** for
+Direct, or uncheck it for Core. The checkbox initially follows the web service
+environment, then the shared saved setting, then Direct. Its state selects the
+backend for the new session. Advanced source fields offer interface and namespace
+discovery. Core limits widths to 20/80 MHz and interfaces to existing
+`wlanpiN` monitors.
 Unsupported 80 MHz primaries are omitted; select explicit 20 MHz to use those
 channels where permitted. See [backend precedence and acceptance](core-support.md#milestone-2-implementation-and-validation).
 The session header shows the owner's resolved interface/namespace once discovery

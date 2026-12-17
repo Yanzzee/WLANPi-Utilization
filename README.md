@@ -103,7 +103,8 @@ then the process's `WLANPI_UTILIZATION_CAPTURE_BACKEND` environment setting,
 then the saved backend, then direct. Invalid effective settings fail instead
 of selecting direct capture. Existing installations with saved Core selection
 will therefore also select Core for unspecified CLI/web starts after upgrading.
-Use `--capture-backend direct` or the web Backend field to override explicitly.
+Use `--capture-backend direct` or check **Use direct capture** in web setup to
+select Direct for that session. Uncheck it to select Core in web setup.
 To select Core explicitly from the CLI:
 
 ```bash

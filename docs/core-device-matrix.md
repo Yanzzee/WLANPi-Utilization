@@ -12,10 +12,11 @@ is established for milestone 1; full lifecycle acceptance belongs to milestone 3
 | October 13 owner run, wlanpi-bd2 | 2.4.8-1 | 2.4 GHz channel 1, 2412/20 | 899 normalized frames, no malformed rows, confirmed stop/restoration | Exact OS/kernel/adapter/driver and component versions not recorded in the report |
 | Subsequent owner run before October 14 | 2.4.8-1 baseline | 5 GHz channel 40, 5200/20 | 518 normalized frames, confirmed stop, restored to prior 2412 MHz channel | Exact device inventory and namespace not recorded in the report |
 | October 14 installed-path feedback | Version not separately restated | 6 GHz CLI; FPMS starts on each band | Basic display/start feedback accepted | Exact widths, backend-by-band combinations, versions and failure results unavailable |
+| December 16 user report, Pi 5 on Trixie | Version not recorded | Tuning not recorded | A Core capture started from the CLI with `--managed` appeared in WebUI | FPMS attachment, history continuity, stop and radio restoration still to verify |
 
 The [original evidence](core-capture-evaluation.md#controlled-owner-prototype-on-the-pi)
-contains byte/row counts and context. These rows do not establish a complete
-2.2.0 device matrix. No new device run is claimed by the October 30 source review.
+contains byte/row counts and context for the October runs. These results cover
+individual cases in the 2.2.0 device matrix.
 
 ## Pending acceptance coverage
 
@@ -25,7 +26,7 @@ contains byte/row counts and context. These rows do not establish a complete
 | Basic owner | 2.4 GHz 20 MHz; 5 and 6 GHz 20/80 MHz on supported configurations | Prior limited evidence above; current-build matrix pending |
 | Channel limits | Known 80 MHz mapping gap; unsupported width/center; no mutation on rejection | Pending device confirmation |
 | Milestone 2 setup and policy | Backend-specific widths/interfaces; saved/environment/explicit precedence; FPMS companion update; API discovery/readback and incomplete-field fallback | Local tests passed October 31; Pi acceptance pending |
-| Shared application session | Web/CLI/FPMS attach/detach, navigation and history continuity | Core-specific current-build evidence pending |
+| Shared application session | Web/CLI/FPMS attach/detach, navigation and history continuity | Managed Core CLI start appeared in WebUI on Pi 5; remaining attachment, navigation and history checks pending |
 | Storage and load | Independent logging/export; rotations; disk pressure; sustained traffic and consumer load on Pi 4/5 | Pending Core comparison |
 | Normal cleanup | Repeated start/stop, Ctrl+C/SIGTERM/service stop; restore a different original channel and sibling state | Prior limited evidence above; broader matrix pending |
 | Failures | Tune/start failure, busy radio, Core restart/disconnect, auth/TLS failure, decoder stall, adapter removal | Pending |

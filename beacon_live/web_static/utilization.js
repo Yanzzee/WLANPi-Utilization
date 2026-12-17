@@ -364,8 +364,8 @@
   ["cancel-start", "cancel-bottom"].forEach(id => $(id).addEventListener("click", () => $("start-dialog").close()));
   const captureOptions = JSON.parse($("capture-options").textContent);
   const backendOptions = JSON.parse($("backend-options").textContent);
-  $("capture-backend").value = $("capture-backend").dataset.default || "direct";
-  const channelPlan = () => (backendOptions[$("capture-backend").value] || captureOptions)[$("band").value];
+  const captureBackend = () => $("direct-capture").checked ? "direct" : "core";
+  const channelPlan = () => (backendOptions[captureBackend()] || captureOptions)[$("band").value];
   const selectedChannel = () => channelPlan().channels[$("channel-width").value].find(choice => choice.value === $("channel").value);
   function optionsFor(select, entries, fallback) {
     const previous = select.value;
@@ -403,9 +403,12 @@
     $("channel-label").textContent = $("band").value === "2.4" && $("channel-width").value === "40" ? "Primary + secondary channel" : "Primary channel";
     syncCenters();
   }
-  function syncBand() {
+  function syncWidths() {
     const plan = channelPlan();
     optionsFor($("channel-width"), [["", `Band default (${plan.default_width} MHz)`], ...plan.widths.map(width => [width, `${width === "80+80" ? "80 + 80" : width} MHz`])], "");
+  }
+  function syncBand() {
+    syncWidths();
     $("channel").value = "";
     syncChannels();
   }
@@ -416,11 +419,12 @@
   syncBand();
   function syncInterface() {
     const target = interfacesById.get($("iface").value);
+    if (!target && $("netns").readOnly) $("netns").value = "";
     $("netns").readOnly = Boolean(target);
     if (target) $("netns").value = target.namespace || "";
   }
   function syncAvailableInterfaces(preserveMissing = true) {
-    const compatible = availableInterfaces.filter(item => $("capture-backend").value !== "core"
+    const compatible = availableInterfaces.filter(item => captureBackend() !== "core"
       || (/^wlanpi[0-9]{1,3}$/.test(item.interface) && item.mode === "monitor"));
     interfacesById.clear(); compatible.forEach(item => interfacesById.set(item.id, item));
     const previous = $("iface").value;
@@ -429,9 +433,11 @@
     optionsFor($("iface"), entries, "auto");
     syncInterface();
   }
-  $("capture-backend").addEventListener("change", () => {
-    syncBand(); syncAvailableInterfaces(false);
-    $("interface-note").textContent = $("capture-backend").value === "core"
+  $("direct-capture").addEventListener("change", () => {
+    syncWidths();
+    syncChannels();
+    syncAvailableInterfaces(false);
+    $("interface-note").textContent = captureBackend() === "core"
       ? "Core requires an existing wlanpiN monitor. Source and frequency support are verified before capture."
       : "Interfaces include root and named network namespaces.";
   });
@@ -456,7 +462,7 @@
     const data = new FormData(event.currentTarget), width = data.get("channel_width");
     const choice = selectedChannel();
     if (!choice) {message("form-error", "Select a valid primary channel for this capture width."); return;}
-    const body = {band: data.get("band"), channel: String(choice.primary), channel_width: width || null, capture_backend: data.get("capture_backend"), iface: data.get("iface"), netns: data.get("netns") || null, logging_enabled: data.has("logging_enabled"), export_enabled: data.has("export_enabled")};
+    const body = {band: data.get("band"), channel: String(choice.primary), channel_width: width || null, capture_backend: captureBackend(), iface: data.get("iface"), netns: data.get("netns") || null, logging_enabled: data.has("logging_enabled"), export_enabled: data.has("export_enabled")};
     const target = interfacesById.get(body.iface);
     if (body.iface !== "auto" && !target) {message("form-error", "Refresh interfaces and select an available interface."); return;}
     if (target) {body.iface = target.interface; body.netns = target.namespace;}

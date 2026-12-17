@@ -38,6 +38,19 @@ def test_live_passes_explicit_interface_and_namespace(monkeypatch: pytest.Monkey
     assert calls[0]["netns"] == "lab"
 
 
+@pytest.mark.parametrize("backend", ["core", "direct"])
+def test_implicit_foreground_capture_explains_how_to_share_with_web(monkeypatch, capsys, backend):
+    from beacon_live.runtime import ManagedRuntime
+
+    monkeypatch.setattr("beacon_live.service_client.ServiceClient.read",
+                        lambda self: ManagedRuntime().read())
+    calls = []
+    monkeypatch.setattr("beacon_live.cli.run_live", lambda **options: calls.append(options) or 0)
+    assert main(["live", "--capture-backend", backend]) == 0
+    assert calls[0]["capture_backend"] == backend
+    assert "Use --managed to share it with WebUI and FPMS" in capsys.readouterr().err
+
+
 def test_live_passes_auto_discovery_namespace_constraint(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr("beacon_live.cli.run_live", lambda **kwargs: (calls.append(kwargs) or 0))

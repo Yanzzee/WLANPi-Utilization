@@ -93,7 +93,8 @@
     </div>
     <label class="check"><input id="start-logging" name="logging_enabled" type="checkbox"> Start CSV and beacon JSONL logging</label>
     <label class="check"><input id="start-export" name="export_enabled" type="checkbox"> Start beacon pcapng export</label>
-    <details><summary>Capture source</summary><div class="form-grid"><label>Backend<select name="capture_backend" id="capture-backend" data-default="{{ default_backend }}"><option value="direct">Direct capture</option><option value="core">Core · optional</option></select></label><label>Interface<select name="iface" id="iface"><option value="auto">Automatic discovery</option></select></label><button type="button" id="refresh-interfaces" class="button secondary small">Refresh interfaces</button><label class="wide">Network namespace · optional<input name="netns" id="netns" spellcheck="false" placeholder="Automatic discovery"></label></div><p id="interface-note" class="muted" role="status"></p></details>
+    <label class="check"><input id="direct-capture" type="checkbox"{% if default_backend == "direct" %} checked{% endif %}> Use direct capture</label>
+    <details><summary>Capture source</summary><div class="form-grid"><label>Interface<select name="iface" id="iface"><option value="auto">Automatic discovery</option></select></label><button type="button" id="refresh-interfaces" class="button secondary small">Refresh interfaces</button><label class="wide">Network namespace · optional<input name="netns" id="netns" spellcheck="false" placeholder="Automatic discovery"></label></div><p id="interface-note" class="muted" role="status"></p></details>
     <div id="form-error" class="notice error" role="alert" hidden></div><div class="dialog-footer"><button type="button" id="cancel-bottom" class="button secondary">Cancel</button><button type="submit" id="start-submit" class="button primary">Start session</button></div>
   </form></dialog>
 </body>

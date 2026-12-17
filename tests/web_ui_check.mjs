@@ -41,7 +41,7 @@ export async function checkWebUi({html, source, status}) {
     elements.get("initial-status").textContent = JSON.stringify(value);
     elements.get("capture-options").textContent = html.match(/<script id="capture-options" type="application\/json">(.*?)<\/script>/s)[1];
     elements.get("backend-options").textContent = html.match(/<script id="backend-options" type="application\/json">(.*?)<\/script>/s)[1];
-    elements.get("capture-backend").dataset.default = html.match(/id="capture-backend" data-default="([^"]+)"/)[1];
+    elements.get("direct-capture").checked = /id="direct-capture" type="checkbox" checked/.test(html);
     elements.get("band").value = "2.4"; elements.get("channel").value = "1";
     elements.get("channel-width").value = ""; elements.get("iface").value = "auto"; elements.get("netns").value = "";
     for (const id of ["bssids", "hosts", "logs"]) elements.get(id).hidden = true;
@@ -70,7 +70,7 @@ export async function checkWebUi({html, source, status}) {
       Intl, Map, Set, AbortController,
       FormData: class {
         get(key) {
-          const id = {capture_backend: "capture-backend", channel_width: "channel-width", center_frequency1_mhz: "center-one", center_frequency2_mhz: "center-two-choice"}[key] || key;
+          const id = {channel_width: "channel-width", center_frequency1_mhz: "center-one", center_frequency2_mhz: "center-two-choice"}[key] || key;
           return elements.get(id)?.value;
         }
         has(key) {return key === "logging_enabled" ? elements.get("start-logging").checked : key === "export_enabled" && elements.get("start-export").checked;}
@@ -328,13 +328,16 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("session-toggle").textContent, "Start session");
     assert.equal(elements.get("session-toggle").className, "button primary");
     assert.equal(elements.get("logging-toggle").disabled, true);
-    const countBeforePreference = calls.filter(call => call.options.method === "POST").length;
     elements.get("session-toggle").events.click();
     assert.equal(elements.get("start-dialog").open, true);
     await settle();
+    elements.get("direct-capture").checked = true; elements.get("direct-capture").events.change();
     assert.deepEqual(elements.get("iface").children.map(option => option.value), ["auto", "root:wlan0", "lab:mon0", "lab:wlanpi0"]);
-    elements.get("capture-backend").value = "core"; elements.get("capture-backend").events.change();
+    elements.get("iface").value = "lab:mon0"; elements.get("iface").events.change();
+    elements.get("direct-capture").checked = false; elements.get("direct-capture").events.change();
     assert.deepEqual(elements.get("iface").children.map(option => option.value), ["auto", "lab:wlanpi0"]);
+    assert.equal(elements.get("iface").value, "auto");
+    assert.equal(elements.get("netns").value, "");
     assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20"]);
     elements.get("band").value = "5"; elements.get("band").events.change();
     assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20", "80"]);
@@ -342,7 +345,13 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("channel").children.some(option => option.value === "153"), false);
     elements.get("channel-width").value = "20"; elements.get("channel-width").events.change();
     assert.equal(elements.get("channel").children.some(option => option.value === "153"), true);
-    elements.get("capture-backend").value = "direct"; elements.get("capture-backend").events.change();
+    await elements.get("start-form").events.submit({preventDefault() {}, currentTarget: elements.get("start-form")});
+    const coreStart = calls.findLast(call => call.url.endsWith("session/start"));
+    assert.equal(JSON.parse(coreStart.options.body).capture_backend, "core");
+    value.publication.phase = "stopped"; value.publication.revision++; await poll();
+    elements.get("session-toggle").events.click(); await settle();
+    const countBeforeDirectPreference = calls.filter(call => call.options.method === "POST").length;
+    elements.get("direct-capture").checked = true; elements.get("direct-capture").events.change();
     elements.get("band").value = "2.4"; elements.get("band").events.change();
     elements.get("iface").value = "lab:mon0"; elements.get("iface").events.change();
     assert.equal(elements.get("netns").value, "lab");
@@ -352,7 +361,7 @@ export async function checkWebUi({html, source, status}) {
     await poll();
     assert.equal(elements.get("start-logging").checked, true);
     elements.get("cancel-start").events.click();
-    assert.equal(calls.filter(call => call.options.method === "POST").length, countBeforePreference);
+    assert.equal(calls.filter(call => call.options.method === "POST").length, countBeforeDirectPreference);
     elements.get("session-toggle").events.click();
     await settle();
     interfaceInventory = availableInterfaces.slice(0, 1);
@@ -360,7 +369,7 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("iface").value, "lab:mon0");
     assert.match(elements.get("iface").children.at(-1).textContent, /Unavailable/);
     await elements.get("start-form").events.submit({preventDefault() {}, currentTarget: elements.get("start-form")});
-    assert.equal(calls.filter(call => call.options.method === "POST").length, countBeforePreference);
+    assert.equal(calls.filter(call => call.options.method === "POST").length, countBeforeDirectPreference);
     assert.match(elements.get("form-error").textContent, /Refresh interfaces/);
     interfaceInventory = availableInterfaces;
     await elements.get("refresh-interfaces").events.click();
@@ -389,6 +398,7 @@ export async function checkWebUi({html, source, status}) {
     await elements.get("start-form").events.submit({preventDefault() {}, currentTarget: elements.get("start-form")});
     await settle();
     const start = calls.findLast(call => call.url.endsWith("session/start"));
+    assert.equal(JSON.parse(start.options.body).capture_backend, "direct");
     assert.equal(JSON.parse(start.options.body).logging_enabled, true);
     assert.equal(JSON.parse(start.options.body).export_enabled, true);
     assert.equal(JSON.parse(start.options.body).iface, "mon0");

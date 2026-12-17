@@ -338,12 +338,15 @@ def test_web_defaults_follow_shared_settings_and_explicit_request_wins(web, tmp_
     path.write_text('{"capture_backend":"core"}')
     monkeypatch.setattr(policy, 'BACKEND_CONFIG', path)
     monkeypatch.delenv(policy.BACKEND_ENV, raising=False)
-    assert b'data-default="core"' in client.get('/utilization/').data
+    checkbox = b'<input id="direct-capture" type="checkbox"'
+    assert checkbox + b'>' in client.get('/utilization/').data
     assert client.post('/utilization/api/session/start', json={'band':'2.4','channel':'1'}, headers=headers).status_code == 202
     assert service.controls[-1][1]['config'].capture_backend == 'core'
     assert client.post('/utilization/api/session/start', json={
         'band':'2.4','channel':'1','capture_backend':'direct'}, headers=headers).status_code == 202
     assert service.controls[-1][1]['config'].capture_backend == 'direct'
+    path.write_text('{"capture_backend":"direct"}')
+    assert checkbox + b' checked>' in client.get('/utilization/').data
     path.write_text('bad JSON')
     assert client.get('/utilization/').status_code == 503
 
