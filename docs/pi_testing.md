@@ -400,12 +400,14 @@ Python environment. On DeadEye it normally ends in
 `/opt/wlanpi-fpms/lib/python3.13/site-packages/fpms`. Open Apps → Utilization and
 verify there is one menu entry and Start Session/Connect Session still work.
 
-Automated tests cover stale Python directories and a simulated package update.
-After a routine FPMS package update on the device, rerun the Utilization
-installer and check the menu/display again; package updates can replace the
-patched files. If discovery or layout validation fails, retain the exact error
-and launcher/package versions for diagnosis. Record the device results in
-[the roadmap](trixie-roadmap.md).
+Automated tests cover stale Python directories and recovery after an FPMS
+package replaces the patched sources. FPMS 1.4.26 and 1.4.28 changed the Scanner
+import and removed the comment used by older installers to locate menu setup.
+If an older checkout reports `FPMS import anchor not found`, rerun the
+Utilization installer from the updated checkout. In classic mode, verify that
+Apps contains exactly one Utilization entry and open it. If discovery or layout
+validation still fails, retain the exact error and launcher/package versions
+for diagnosis. Record the device results in [the roadmap](trixie-roadmap.md).
 
 ### Front-panel control acceptance
 

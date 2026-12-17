@@ -319,6 +319,14 @@ Expect `Capture backend: core`. Core exit waits allow up to 90 seconds for
 bounded stop/restoration before forced termination; normal cleanup returns
 promptly. Service-stop/restart behavior still needs device acceptance.
 
+For managed diagnostics, pass `--core-diagnostics` on the CLI command that
+starts a new owner from idle. If a session is already running, `--managed`
+joins it with its existing diagnostic settings. Once the session is running,
+check `config.core_diagnostics_path` in `sudo wlanpi-utilization session status
+--summary` and read the file with `sudo cat` before stopping or restarting Core.
+The report contains the pre-capture baseline while running and the restoration
+comparison after cleanup. Save the final status before starting another session.
+
 In 2.2.0 development, unspecified CLI/web starts now honor the saved backend
 setting as FPMS does. Explicit requests override process environment, which
 overrides the saved setting; direct is the fallback when neither is configured.

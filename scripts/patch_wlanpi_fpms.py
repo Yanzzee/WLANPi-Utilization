@@ -267,10 +267,16 @@ def _patch_fpms(text: str, path: Path) -> str:
         "build_channel_utilization_menu\n"
     )
     if import_line not in text:
-        anchor = "from .modules.apps.scanner import *\n"
-        if anchor not in text:
-            raise FPMSInstallError(f"FPMS import anchor not found in {path}")
-        text = text.replace(anchor, anchor + import_line, 1)
+        button_imports = [
+            node for node in ast.parse(text, filename=str(path)).body
+            if isinstance(node, ast.ImportFrom) and node.level == 1
+            and node.module == "modules.nav.buttons"
+            and any(alias.name == "Button" for alias in node.names)
+        ]
+        if len(button_imports) != 1:
+            raise FPMSInstallError(f"Could not uniquely locate the FPMS Button import in {path}")
+        insertion = _line_offset(text, button_imports[0].end_lineno + 1)
+        text = text[:insertion] + import_line + text[insertion:]
 
     menu_line = "            build_channel_utilization_menu(g_vars),\n"
     text = text.replace(menu_line, "")
@@ -285,10 +291,9 @@ def _patch_fpms(text: str, path: Path) -> str:
         "            break\n\n"
     )
     if append_code not in text:
-        anchor = "    # update menu options data structure if we're in non-classic mode\n"
-        if anchor not in text:
-            raise FPMSInstallError(f"FPMS post-menu anchor not found in {path}")
-        text = text.replace(anchor, append_code + anchor, 1)
+        menu = _find_apps_menu_assignment(text, path)
+        insertion = _line_offset(text, menu.end_lineno + 1)
+        text = text[:insertion] + "\n" + append_code + text[insertion:]
 
     callbacks = {
         "channel_utilization_return_to_menu": "menu_left",
@@ -329,6 +334,35 @@ def _patch_fpms(text: str, path: Path) -> str:
         text = text[:insertion] + code + text[insertion:]
 
     return text
+
+
+def _find_apps_menu_assignment(text: str, path: Path) -> ast.AnnAssign | ast.Assign:
+    assignments = []
+    for statement in _find_function(text, "main", path).body:
+        if isinstance(statement, ast.AnnAssign):
+            targets = [statement.target]
+        elif isinstance(statement, ast.Assign):
+            targets = statement.targets
+        else:
+            continue
+        if isinstance(statement.value, ast.List) and any(
+            isinstance(target, ast.Name) and target.id == "menu" for target in targets
+        ):
+            assignments.append(statement)
+    if len(assignments) != 1:
+        raise FPMSInstallError(f"Could not uniquely locate the FPMS menu definition in {path}")
+
+    apps_entries = []
+    for item in assignments[0].value.elts:
+        if isinstance(item, ast.Dict):
+            fields = {key.value: value for key, value in zip(item.keys, item.values)
+                      if isinstance(key, ast.Constant) and isinstance(key.value, str)}
+            name = fields.get("name")
+            if isinstance(name, ast.Constant) and name.value == "Apps":
+                apps_entries.append(fields.get("action"))
+    if len(apps_entries) != 1 or not isinstance(apps_entries[0], ast.List):
+        raise FPMSInstallError(f"Could not uniquely locate the FPMS Apps list in {path}")
+    return assignments[0]
 
 
 def _patch_buttons(text: str, path: Path) -> str:

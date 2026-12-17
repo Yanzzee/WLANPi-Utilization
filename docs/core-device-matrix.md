@@ -12,7 +12,9 @@ is established for milestone 1; full lifecycle acceptance belongs to milestone 3
 | October 13 owner run, wlanpi-bd2 | 2.4.8-1 | 2.4 GHz channel 1, 2412/20 | 899 normalized frames, no malformed rows, confirmed stop/restoration | Exact OS/kernel/adapter/driver and component versions not recorded in the report |
 | Subsequent owner run before October 14 | 2.4.8-1 baseline | 5 GHz channel 40, 5200/20 | 518 normalized frames, confirmed stop, restored to prior 2412 MHz channel | Exact device inventory and namespace not recorded in the report |
 | October 14 installed-path feedback | Version not separately restated | 6 GHz CLI; FPMS starts on each band | Basic display/start feedback accepted | Exact widths, backend-by-band combinations, versions and failure results unavailable |
-| December 16 user report, Pi 5 on Trixie | Version not recorded | Tuning not recorded | A Core capture started from the CLI with `--managed` appeared in WebUI | FPMS attachment, history continuity, stop and radio restoration still to verify |
+| December 16 user report, Pi 5 on Trixie | Version not recorded | Tuning not recorded | Managed Core start and stop passed on hardware; the CLI-started session appeared in WebUI | FPMS attachment, history continuity and before/after radio state not reported |
+| December 16 busy-radio test, Pi 5 on Trixie | Version not recorded | Tuning not recorded | A second Utilization capture was refused with `Radio phy0 is already used by another Utilization session`. Rejection with `tcpdump` already running also passed. | Other conflict cases still open |
+| December 16 Core restart test, Pi 5 on Trixie | Version not recorded | Tuning not recorded | Restarting Core during capture caused the active session to fail as expected. A fresh Core start succeeded. | The session started without diagnostics; restoration of original tuning and sibling state remains unverified |
 
 The [original evidence](core-capture-evaluation.md#controlled-owner-prototype-on-the-pi)
 contains byte/row counts and context for the October runs. These results cover
@@ -28,8 +30,10 @@ individual cases in the 2.2.0 device matrix.
 | Milestone 2 setup and policy | Backend-specific widths/interfaces; saved/environment/explicit precedence; FPMS companion update; API discovery/readback and incomplete-field fallback | Local tests passed October 31; Pi acceptance pending |
 | Shared application session | Web/CLI/FPMS attach/detach, navigation and history continuity | Managed Core CLI start appeared in WebUI on Pi 5; remaining attachment, navigation and history checks pending |
 | Storage and load | Independent logging/export; rotations; disk pressure; sustained traffic and consumer load on Pi 4/5 | Pending Core comparison |
-| Normal cleanup | Repeated start/stop, Ctrl+C/SIGTERM/service stop; restore a different original channel and sibling state | Prior limited evidence above; broader matrix pending |
-| Failures | Tune/start failure, busy radio, Core restart/disconnect, auth/TLS failure, decoder stall, adapter removal | Pending |
+| Normal cleanup | Repeated start/stop, Ctrl+C/SIGTERM/service stop; restore a different original channel and sibling state | Managed start/stop passed on Pi 5; broader shutdown and restoration checks pending |
+| Busy radio | Reject a second Utilization capture and a start while an external tool owns the test radio | Both tested cases passed on Pi 5 (`phy0` lock and `tcpdump`) |
+| Core restart/disconnect | Report the failure, verify radio restoration and start a fresh Core capture | Failure and fresh start passed on Pi 5; restoration evidence pending |
+| Other failures | Tune/start failure, auth/TLS failure, decoder stall, adapter removal | Pending |
 | Subscription | Compatible owner, incompatible/hopping/filtered source, owner exit, slow consumer; detach without owner changes | Pending milestone 4 implementation |
 | Default migration | Fresh install, explicit saved direct/Core, upgrade/reinstall/reboot | Pending milestone 5 implementation |
 

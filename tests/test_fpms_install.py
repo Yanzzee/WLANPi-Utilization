@@ -34,8 +34,18 @@ def snapshot(package: Path) -> dict[str, tuple[bytes, int]]:
     }
 
 
-def test_trixie_install_adds_one_app_and_is_idempotent(package: Path) -> None:
+@pytest.mark.parametrize("upgraded_layout", [False, True])
+def test_trixie_install_adds_one_app_and_is_idempotent(package: Path, upgraded_layout: bool) -> None:
     original = snapshot(package)
+    if upgraded_layout:
+        patcher.install_fpms(package, ADAPTER)
+        # FPMS 1.4.26 and 1.4.28 replace the packaged sources, leaving the
+        # separately installed Utilization adapter and backups in place.
+        fpms_text = original["fpms.py"][0].decode().replace(
+            "from .modules.apps.scanner import *", "from .modules.apps.scanner import Scanner"
+        ).replace("    # update menu options data structure if we're in non-classic mode\n", "")
+        (package / "fpms.py").write_text(fpms_text)
+        (package / "modules/nav/buttons.py").write_bytes(original["modules/nav/buttons.py"][0])
     patcher.install_fpms(package, ADAPTER)
     installed = snapshot(package)
     patcher.install_fpms(package, ADAPTER)
@@ -269,11 +279,11 @@ def test_validation_failure_leaves_every_file_unchanged(package: Path, tmp_path:
         elif failure == "dispatcher":
             text = text.replace("def menu_down(", "def renamed_menu_down(")
         elif failure == "import":
-            text = text.replace("from .modules.apps.scanner import *", "# scanner removed")
+            text = text.replace("from .modules.nav.buttons import Button", "# Button import removed")
         elif failure == "rotation":
             text = text.replace("def toggle_display_orientation(", "def renamed_orientation(")
         else:
-            text = text.replace("# update menu options data structure if we're in non-classic mode", "# menu restructured")
+            text = text.replace('"name": "Apps"', '"name": "Other"')
         path.write_text(text)
     before = snapshot(package)
     with pytest.raises((patcher.FPMSInstallError, SyntaxError)):

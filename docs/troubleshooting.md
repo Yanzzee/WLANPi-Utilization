@@ -60,7 +60,8 @@ The front-panel installer expects:
 - `/usr/sbin/fpms`;
 - a direct absolute Python shebang in that launcher, pointing to an executable
   FPMS interpreter with one installed `fpms` package; and
-- the FPMS 1.4.24 layout tested with WLAN Pi OS 26.10 DeadEye.
+- an FPMS layout with the native Apps list and button dispatchers. The installer
+  was checked against the Trixie FPMS 1.4.24, 1.4.26, and 1.4.28 layouts.
 
 Confirm FPMS is installed and running:
 
