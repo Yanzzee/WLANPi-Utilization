@@ -123,7 +123,7 @@
     const value = node("div", "metric-value unavailable", "—"); value.id = `${id}-value`;
     const detail = node("div", "metric-detail", "Waiting for completed data"); detail.id = `${id}-detail`;
     card.append(value, detail);
-    if (id !== "clients") {
+    if (id === "stations" || id === "retries") {
       const source = node("div", "metric-source"); source.id = `${id}-source`; source.hidden = true;
       card.append(source);
     }
@@ -144,15 +144,15 @@
     const value = key => available ? c[key] : null;
     const identity = key => available ? screens.get(key)?.identity : null;
     const qbss = identity("cu"), station = identity("total_station_count");
-    const retry = identity("retry"), beacon = identity("beacons");
+    const retry = identity("retry");
     const retryRate = snapshot.retry_bssids.find(row => row.bssid === retry?.bssid)?.window_retry_percent;
-    const retryLabel = retryRate > 0 ? `Highest BSSID retry in sample: ${percent(retryRate, true)}` : "Strongest BSSID (no per-BSSID retries)";
-    metric("ap-cu", percent(value("selected_qbss_cu_percent")), "QBSS source", qbss ? reporting(qbss) : null);
-    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", retry?.bssid ? `${retryLabel} · ${reporting(retry)}` : null);
-    metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), "QBSS source", qbss ? reporting(qbss) : null);
+    const highestRetry = retry?.bssid && retryRate > 0 && value("retry_frame_count") > 0;
+    metric("ap-cu", percent(value("selected_qbss_cu_percent")), reporting(qbss));
+    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", highestRetry ? `Highest - ${reporting(retry)}` : null);
+    metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), reporting(qbss));
     metric("stations", number(value("qbss_station_count_sum")), station?.bssid ? sourceLabel("total_station_count") : "Advertised QBSS counts", station?.bssid ? reporting(station) : null);
-    metric("clients", number(value("unique_client_mac_count")), `Across the channel · ${number(available ? snapshot.window_unique_client_mac_count : null)} distinct MACs in the rolling window`);
-    metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception", beacon?.bssid ? `Strongest eligible BSSID · ${reporting(beacon)}` : null);
+    metric("clients", number(value("unique_client_mac_count")), `${number(available ? snapshot.window_unique_client_mac_count : null)} distinct MACs in the rolling window`);
+    metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception");
     const collecting = publication.collecting && ["starting", "running"].includes(publication.phase);
     $("sample-time").textContent = available ? `Displayed sample · ${timeLabel(c.second)}${collecting ? " · Collecting" : ""}` : collecting ? "Collecting the first complete sample" : "No completed sample available";
     $("window-label").textContent = number(snapshot.window_seconds);

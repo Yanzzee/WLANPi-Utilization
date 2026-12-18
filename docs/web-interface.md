@@ -177,12 +177,11 @@ stacks them on narrower screens. The strongest estimated radio shows AP Name
 and AP Vendor on separate lines. Its table lists grouped BSSIDs, their RSSI and
 advertised station counts, and a QBSS-source mark.
 
-Metric cards show their reporting identity where applicable. QBSS utilization
-and admission capacity use the QBSS source. The station sum card identifies the
-station maximum. Retries show the highest per-BSSID retry percentage in the
-displayed sample, or the strongest beacon BSSID when there were no per-BSSID
-retries. Beacon Loss shows the strongest eligible BSSID for reference and sums
-across the eligible BSSIDs. Observed active stations counts across the channel.
+QBSS utilization and admission capacity show the reporting AP. The station sum
+card identifies the station maximum. The Retries card shows the BSSID with the
+highest retry percentage when it recorded retries in the displayed sample.
+Beacon Loss sums across eligible BSSIDs. Observed active stations counts across
+the channel.
 
 ![Utilization web capture session, channel composition and automatically selected BSSIDs](images/web-session-composition.png)
 
