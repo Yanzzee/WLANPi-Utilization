@@ -35,9 +35,7 @@ DEFAULT_WINDOW_SECONDS = 120
 DEFAULT_RSSI_HYSTERESIS_DB = 3
 COMPOSITION_ROTATION_SECONDS = 2
 ASSUMED_BEACON_INTERVAL_SECONDS = 0.1024
-# Keep a BSSID eligible through one completely missed reporting second, plus
-# the normal delayed-beacon allowance. Older rolling-window state remains
-# useful elsewhere, but must not pin Beacon Loss to an inactive BSSID.
+# Limit the channel-composition display to recently heard radios.
 BEACON_RADIO_MAX_AGE_SECONDS = 1.0 + ASSUMED_BEACON_INTERVAL_SECONDS
 
 
@@ -543,10 +541,7 @@ class Analyzer:
         )
         beacon_loss_bssids = tuple(
             state.bssid
-            for state in _beacon_loss_states(
-                states,
-                reference_timestamp=float(second + 1),
-            )
+            for state in _beacon_loss_states(states, second=second)
         )
         beacon_reception = self._beacon_reception_snapshot(
             second=second,
@@ -711,10 +706,7 @@ class Analyzer:
             current_second,
             reference_timestamp=interval_end,
         )
-        beacon_loss_states = _beacon_loss_states(
-            states,
-            reference_timestamp=interval_end,
-        )
+        beacon_loss_states = _beacon_loss_states(states, second=current_second)
         beacon_loss_display = _strongest_latest_rssi_state(beacon_loss_states)
         beacon_reception = self._beacon_reception_snapshot(
             second=current_second,
@@ -1890,16 +1882,14 @@ def _recent_radio_states(
 def _beacon_loss_states(
     states: tuple[BssidState, ...],
     *,
-    reference_timestamp: float,
+    second: int,
 ) -> tuple[BssidState, ...]:
-    """Return recently heard BSSIDs above the Beacon Loss RSSI threshold."""
+    """Keep a qualifying BSSID through the next one-second bucket."""
     return tuple(
         state
-        for state in _recent_radio_states(
-            states,
-            reference_timestamp=reference_timestamp,
-        )
-        if state.latest_rssi_dbm is not None
+        for state in states
+        if state.latest_beacon_ts >= second - 1
+        and state.latest_rssi_dbm is not None
         and state.latest_rssi_dbm > BEACON_LOSS_RSSI_THRESHOLD_DBM
     )
 

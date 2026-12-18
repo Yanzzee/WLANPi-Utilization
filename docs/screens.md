@@ -234,11 +234,12 @@ received beacon. Gaps in the inferred schedule increase `EXP` without
 increasing `REC`; capture jitter cannot make the displayed percentage exceed
 100%.
 
-`REC` and `EXP` apply only to recently heard BSSIDs above -75 dBm, not every
-beacon on the channel. A qualifying BSSID remains eligible for one reporting
-second plus the 102.4 ms delayed-beacon allowance. This permits a complete
-missed second to register as loss, but prevents a stale high-RSSI BSSID retained
-elsewhere in the rolling window from producing a continuous `REC 0`.
+`REC` and `EXP` use BSSIDs whose latest beacon was heard in the reporting
+second or the preceding second and had RSSI above −75 dBm. A BSSID can
+therefore contribute a full missed second regardless of when its last beacon
+arrived in the preceding second. When no BSSIDs qualify, there are no expected
+beacons and the graph leaves a gap. The channel-composition display uses its
+own freshness check.
 
 A completed second remains open for one additional 102.4 ms of ordered capture
 time. The analyzer matches each received beacon to at most one inferred

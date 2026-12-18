@@ -664,7 +664,7 @@ footer{
   font-size:10px;
   color:var(--muted)
 }
-footer span:nth-child(2){
+footer #session-id{
   font-family:ui-monospace,SFMono-Regular,monospace;
   overflow:hidden;
   text-overflow:ellipsis
@@ -946,9 +946,6 @@ summary{
     min-height:32px;
     width:170px
   }
-  .desktop-caption{
-    display:none
-  }
   .graph-heading{
     align-items:center
   }
@@ -991,10 +988,7 @@ summary{
     flex-wrap:wrap;
     margin-top:23px
   }
-  footer span:last-child{
-    display:none
-  }
-  footer span:nth-child(2){
+  footer #session-id{
     max-width:75%;
     font-size:9px
   }

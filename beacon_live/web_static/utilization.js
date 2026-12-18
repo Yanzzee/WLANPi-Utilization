@@ -35,11 +35,11 @@
     return `${state?.latest_ap_name ? `${state.latest_ap_name} · ` : ""}${identity.ssid || "<Hidden SSID>"} · ${identity.bssid} · ${number(identity.rssi_dbm)} dBm`;
   };
   function activeSession(value) {return ["starting", "running", "stopping"].includes(value.phase);}
-  function stationSource() {return publication.snapshot.top_station_source === "mac" ? "Observed clients · 120s" : "Advertised QBSS";}
+  function stationSource() {return publication.snapshot.top_station_source === "mac" ? "Observed active stations · 120s" : "Advertised QBSS";}
   function sourceLabel(key) {
     if (["cu", "admission_capacity"].includes(key)) return "QBSS source";
     if (key === "total_station_count") return `Station maximum: ${number(publication.snapshot.top_station_count)} · ${stationSource()}`;
-    if (key === "retry") return `Retry maximum: ${percent(publication.snapshot.retry_bssids.find(row => row.bssid === publication.snapshot.top_retry_bssid)?.window_retry_percent, true)}`;
+    if (key === "retry") return `Latest BSSID retry: ${percent(publication.snapshot.retry_bssids.find(row => row.bssid === publication.snapshot.top_retry_bssid)?.window_retry_percent, true)}`;
     return "Strongest eligible BSSID";
   }
 
@@ -93,11 +93,9 @@
     $("logging-toggle").disabled = !online || busy || !active || !loggingAvailable || stopping;
     $("logging-toggle").title = loggingAvailable ? "Toggle log files while capture continues" : "This session has no logging formats configured";
     $("logging-toggle").textContent = publication?.logging.active ? "Stop logging" : "Start logging";
-    ["export-toggle", "export-toggle-files"].forEach(id => {
-      $(id).disabled = !online || busy || !active || !exportAvailable || stopping;
-      $(id).textContent = publication?.beacon_export?.requested ? "Stop beacon export" : "Start beacon export";
-      $(id).title = exportAvailable ? "Toggle beacon pcapng export while analysis continues" : "Start a new session to enable the full-packet export source";
-    });
+    $("export-toggle").disabled = !online || busy || !active || !exportAvailable || stopping;
+    $("export-toggle").textContent = publication?.beacon_export?.requested ? "Stop beacon export" : "Start beacon export";
+    $("export-toggle").title = exportAvailable ? "Toggle beacon pcapng export while analysis continues" : "Start a new session to enable the full-packet export source";
     $("start-submit").disabled = !online || busy || active;
     $("refresh-files").disabled = !online || busy;
     $("refresh-interfaces").disabled = !online || busy || Boolean(interfacesRequest);
@@ -113,9 +111,11 @@
 
   const metricDefinitions = [
     ["ap-cu", "AP QBSS utilization", "teal"],
-    ["retries", "Retries · one second", "purple"], ["admission", "Admission capacity", "blue"],
-    ["stations", "QBSS station count · sum", "orange"], ["clients", "Observed active clients · one second", "teal"],
-    ["loss", "Beacon loss · one second", "orange"],
+    ["stations", "QBSS station count · sum", "orange"],
+    ["retries", "Retries", "purple"],
+    ["admission", "Admission capacity", "blue"],
+    ["clients", "Observed active stations", "teal"],
+    ["loss", "Beacon loss", "orange"],
   ];
   for (const [id, label, color] of metricDefinitions) {
     const card = node("article", `metric-card accent-${color}`);
@@ -172,7 +172,7 @@
 
   const graphDefinitions = [
     {id: "cu", title: "Channel utilization", series: [["AP QBSS", "teal", "cu"]]},
-    {id: "total_station_count", title: "Stations & observed clients", series: [["QBSS stations · sum", "orange", "total_station_count"], ["Observed active clients", "teal", "unique_client_mac_count"]]},
+    {id: "total_station_count", title: "Station counts", series: [["QBSS stations · sum", "orange", "total_station_count"], ["Observed active stations", "teal", "unique_client_mac_count"]]},
     {id: "retry", title: "Retry percentage", series: [["Retries / eligible frames", "purple", "retry"]]},
     {id: "beacons", title: "Beacon loss", series: [["Above −75 dBm", "orange", "beacons"]]},
     {id: "admission_capacity", title: "Admission capacity", series: [["Selected AP", "blue", "admission_capacity"]]},
@@ -204,7 +204,7 @@
     const legend = node("div", "graph-legend");
     for (const [label, color] of definition.series) {const item = node("span", "legend-item"); item.append(node("span", `swatch ${color}`), document.createTextNode(label)); legend.append(item);}
     card.append(legend);
-    const chart = svgNode("svg", {viewBox: "0 0 570 185", class: "chart", role: "img", "aria-label": `${definition.title}, shared ${snapshot.window_seconds}-second history. Gaps are unavailable samples.`});
+    const chart = svgNode("svg", {viewBox: "0 0 570 185", class: "chart", role: "img", "aria-label": `${definition.title}, shared ${snapshot.window_seconds}-second history`});
     chart.append(svgNode("title", {}, `${definition.title} · ${snapshot.window_seconds} seconds`));
     for (let step = 0; step <= 4; step++) {const value = max * step / 4, lineY = y(value); chart.append(svgNode("line", {x1: 38, y1: lineY, x2: 556, y2: lineY, class: "gridline"}), svgNode("text", {x: 29, y: lineY + 4, "text-anchor": "end"}, number(value)));}
     chart.append(svgNode("text", {x: 38, y: 178}, `−${snapshot.window_seconds}s`), svgNode("text", {x: 297, y: 178, "text-anchor": "middle"}, `−${Math.round(snapshot.window_seconds / 2)}s`), svgNode("text", {x: 556, y: 178, "text-anchor": "end"}, "Latest"));
@@ -224,8 +224,11 @@
       hit.append(svgNode("title", {}, `${timeLabel(row.second)} · ${row.sample_available ? definition.series.map(([label], s) => `${label}: ${counts ? number(datasets[s][index]?.value) : percent(datasets[s][index]?.value, definition.id === "retry")}`).join(" · ") : "Unavailable sample"}`)); chart.append(hit);
     });
     card.append(chart);
-    const identity = screens.get(definition.id)?.identity;
-    const caption = node("p", "graph-identity", identity ? `${sourceLabel(definition.id)} · ${reporting(identity)}` : "Counts from the shared completed statistics"); caption.title = caption.textContent;
+    const view = screens.get(definition.id), identity = view?.identity;
+    const captionText = definition.id === "retry"
+      ? `Retry maximum (${snapshot.window_seconds}s): ${percent(view?.history_maximum, true)} · Retry BSSID: ${reporting(identity)}`
+      : identity ? `${sourceLabel(definition.id)} · ${reporting(identity)}` : "Counts from the shared completed statistics";
+    const caption = node("p", "graph-identity", captionText); caption.title = caption.textContent;
     card.append(caption);
     return card;
   }
@@ -263,7 +266,7 @@
       return (typeof av === "string" ? av.localeCompare(bv) : av - bv) * (hostDescending ? -1 : 1) || a.mac.localeCompare(b.mac);
     });
     $("host-count").textContent = number(snapshot.window_unique_client_mac_count);
-    $("host-summary").textContent = `${number(rows.length)} shown · ${number(snapshot.window_unique_client_mac_count)} observed clients · ${snapshot.window_seconds}s`;
+    $("host-summary").textContent = `${number(rows.length)} shown · ${number(snapshot.window_unique_client_mac_count)} observed active stations · ${snapshot.window_seconds}s`;
     $("host-limit").hidden = !snapshot.host_details_limited;
     $("host-rows").replaceChildren(...rows.map(row => {
       const tr = node("tr"), activity = node("td", "", timeLabel(row.last_activity));
@@ -356,11 +359,11 @@
     await control("logging", {session_id: publication.session_id, enabled: !publication.logging.active});
     filesAt = 0;
   });
-  ["export-toggle", "export-toggle-files"].forEach(id => $(id).addEventListener("click", async () => {
+  $("export-toggle").addEventListener("click", async () => {
     if (!online || busy || !publication || !activeSession(publication) || !exportAvailable || publication.phase === "stopping") return;
     await control("export", {session_id: publication.session_id, enabled: !publication.beacon_export.requested});
     filesAt = 0;
-  }));
+  });
   ["cancel-start", "cancel-bottom"].forEach(id => $(id).addEventListener("click", () => $("start-dialog").close()));
   const captureOptions = JSON.parse($("capture-options").textContent);
   const backendOptions = JSON.parse($("backend-options").textContent);

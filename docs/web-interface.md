@@ -2,7 +2,7 @@
 
 The v2.1.0 web interface uses the managed session at
 `/utilization/`. It provides current metrics, six shared-history graphs,
-sortable BSSID and Hosts tables, explicit session/logging controls, and closed
+sortable BSSID and Stations tables, explicit session/logging controls, and closed
 CSV/JSONL and beacon pcapng downloads. In `2.2.0rc1`, new captures default to Core.
 
 The application uses native dark styling by default, including graphs, tables,
@@ -97,9 +97,9 @@ the existing CSV/beacon JSONL logging checkbox. During a session the separate
 **Start logging / Stop logging** button controls logging. It is disabled while
 idle, stopping, disconnected or when the owner has no configured log formats.
 
-The start dialog also offers **Start beacon pcapng export**. Its independent
-**Start beacon export / Stop beacon export** controls appear beside logging at
-the top and under Log files. Both follow the same shared export state. Log files
+The start dialog also offers **Start beacon pcapng export**. The
+**Start beacon export / Stop beacon export** button appears beside logging in
+**Capture session** and follows the shared export state. **Log files**
 shows current-file/closed counts, skipped records, errors and the configured
 rotation/retention policy. Web and managed CLI/FPMS starts configure the shared
 full-packet source for later export toggling. Existing legacy/raw-diagnostic
@@ -183,8 +183,9 @@ and count, rather than borrowing the QBSS reporting identity.
 
 ![Utilization web capture session, channel composition and automatically selected BSSIDs](images/web-session-composition.png)
 
-Six current cards show AP QBSS utilization, retries, admission capacity,
-advertised station sum, observed active clients and beacon loss. The duplicated
+The current cards show AP QBSS utilization, QBSS station count sum, and retries
+in the first desktop row, followed by admission capacity, observed active
+stations, and beacon loss. The duplicated
 one-second BSSID card is removed; rolling composition counts and the completed
 second BSSID graph retain their distinct scopes. Local survey reporting and
 its web start option are hidden pending adapter validation. The existing engine,
@@ -203,7 +204,11 @@ hosting reuses WLAN Pi's existing browser-tab and touch icons.
 ![Utilization web desktop rolling-history graphs for utilization, stations and clients, retries, beacon loss, admission capacity and BSSIDs](images/web-graphs.png)
 
 Null fields display an em dash; real zeros remain zero. Unavailable graph
-samples break the line. Nonzero retries below 1% display as `<1%`. Capture width,
+samples break the line. Nonzero retries below 1% display as `<1%`. The retry
+graph shows the latest completed channel percentage at the top and the
+maximum completed channel percentage over 120 seconds in the footer. The
+selected BSSIDs section shows the latest percentage for the retry BSSID.
+Capture width,
 collecting state, partial-coverage notices, errors, and logging/disk warnings
 come from the owner publication. The browser does not close analyzer buckets
 or advance capture history using its clock. A stopped session retains its final
@@ -231,9 +236,9 @@ wait for shutdown to finish and retry. Controls are never retried automatically.
 Sessions created without configured logging formats have logging disabled in
 the page; web-created sessions configure both formats for later toggling.
 
-## Hosts tab
+## Stations tab
 
-**Hosts**, next to BSSIDs, lists observed wireless clients from the shared
+**Stations**, next to BSSIDs, lists observed wireless stations from the shared
 120-second window. Each column is sortable; rows initially sort by most recent
 activity. Tables scroll horizontally on small screens. Opening the tab renders
 the latest publication immediately; the page does not maintain another analyzer
@@ -326,11 +331,11 @@ namespace, and diagnostic bundle. These checks complement the existing
 4. Open another tab/browser; reload, switch views, close every browser, and
    reconnect. Capture/logging must continue with the same ID and history.
    Compare CPU/RAM and publication lag with CLI/FPMS-only operation.
-   In Hosts, verify local/vendor indicators, client-only transmitted RSSI,
+   In Stations, verify local/vendor indicators, client-only transmitted RSSI,
    receive-only missing values, 24-hour activity, sorting and expiry. Compare
    MAC/BSSID directions and Tx retries against a short mixed-frame diagnostic
    capture, accounting for monitor-mode losses. Check busy download/upload with
-   Hosts visible and hidden, then verify a new session clears previous rows.
+   Stations visible and hidden, then verify a new session clears previous rows.
 5. Toggle logging off without stopping capture. Download CSV/JSONL, parse them,
    and compare completed values with the session. Verify new segments after
    toggling on/rollover, and explicit unavailable status for removed files.

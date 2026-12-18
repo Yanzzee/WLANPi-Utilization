@@ -53,6 +53,7 @@ class ScreenView:
     secondary_graph_points: tuple[GraphPoint, ...] = ()
     summary_secondary_metric_token_start: Optional[int] = None
     summary_secondary_metric_token_count: int = 0
+    history_maximum: Optional[float] = None
 
 
 class ScreenDefinition(Protocol):
@@ -249,8 +250,8 @@ class RetryScreen:
         graph_points = tuple(
             GraphPoint(
                 second=stats.second,
-                value=stats.retry_percent,
-                display_value=stats.retry_percent,
+                value=stats.retry_percent if stats.sample_available else None,
+                display_value=stats.retry_percent if stats.sample_available else None,
             )
             for stats in snapshot.history
         )
@@ -259,6 +260,7 @@ class RetryScreen:
             for point in graph_points
             if point.display_value is not None
         )
+        history_maximum = max(values, default=None)
         top_retry_state = (
             snapshot.retry_state_for(snapshot.top_retry_bssid)
             if snapshot.top_retry_bssid is not None
@@ -272,11 +274,12 @@ class RetryScreen:
             summary=(
                 f"RET {_retry_percent(latest.retry_percent if latest else None)}% "
                 f"AVG {_retry_percent(_mean(values))}% "
-                f"MAX {_retry_percent(max(values) if values else None)}%"
+                f"MAX {_retry_percent(history_maximum)}%"
             ),
             graph_label="One-second retry percentage",
             graph_points=graph_points,
             graph_maximum=100,
+            history_maximum=history_maximum,
             identity=_identity_from_retry_state(
                 top_retry_state,
                 unavailable_text="<No Retry Data>",

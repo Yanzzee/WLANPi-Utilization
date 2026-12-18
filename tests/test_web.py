@@ -267,7 +267,7 @@ def test_status_preserves_null_zero_gap_and_sub_one_retry_percent(web):
     base = service.publication.snapshot
     zero = replace(base.current, second=1000, retry_percent=0.0)
     small = replace(base.current, second=1001, retry_percent=0.25)
-    gap = replace(base.current, second=1002, sample_available=False)
+    gap = replace(base.current, second=1002, retry_percent=99.0, sample_available=False)
     snapshot = replace(base, generated_at=1003.0, current=small, history=(zero, small, gap))
     service.publication = replace(service.publication, snapshot=snapshot, completed_stats=(zero, small))
     app.extensions["utilization_reader"].deadline = 0
@@ -279,6 +279,8 @@ def test_status_preserves_null_zero_gap_and_sub_one_retry_percent(web):
     assert len(value["publication"]["completed_stats"]) == 2
     retry = next(screen for screen in value["screens"] if screen["screen_id"] == "retry")
     assert "<1%" in retry["summary"]
+    assert retry["history_maximum"] == 0.25
+    assert retry["graph_points"][-1]["display_value"] is None
     assert "closed_logs" not in value["publication"]
     assert "logging_control_path" not in value["publication"]["config"]
 

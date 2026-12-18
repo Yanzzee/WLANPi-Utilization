@@ -118,9 +118,26 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.has("stop"), false);
     assert.equal(elements.has("new-session"), false);
     assert.equal(elements.get("graphs").children.length, 6);
+    const retryGraph = () => elements.get("graphs").children.find(card => card.dataset.graph === "retry");
+    const retryFooter = () => retryGraph().children.find(child => child.className === "graph-identity").textContent;
+    const retryView = () => value.screens.find(screen => screen.screen_id === "retry");
+    const peak = Math.max(...value.publication.snapshot.history
+      .filter(row => row.sample_available && row.retry_percent != null)
+      .map(row => row.retry_percent));
+    assert.equal(retryView().history_maximum, peak);
+    assert.equal(retryGraph().children[0].children[1].textContent, "<1%");
+    assert.ok(retryFooter().startsWith(`Retry maximum (120s): ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`));
+    assert.ok(retryFooter().includes(retry.bssid));
     assert.equal(elements.has("local-cu-value"), false);
     assert.equal(elements.has("bssids-value"), false);
-    assert.match(text(elements.get("graphs")), /Observed active clients/);
+    assert.match(text(elements.get("graphs")), /Observed active stations/);
+    assert.deepEqual(elements.get("metrics").children.map(card => card.children[0].textContent), [
+      "AP QBSS utilization", "QBSS station count · sum", "Retries",
+      "Admission capacity", "Observed active stations", "Beacon loss",
+    ]);
+    assert.match(html, /data-tab="hosts">Stations /);
+    assert.equal(elements.has("export-toggle-files"), false);
+    assert.doesNotMatch(html, /One session\. Every view\.|Gaps mean unavailable data|AP QBSS utilization and station counts are advertised|QBSS fields come from each BSSID|Tx\/Rx counts describe captured data/);
     assert.doesNotMatch(text(elements.get("graphs")), /Local survey/);
     assert.match(elements.get("composition-current").textContent, new RegExp(value.publication.snapshot.composition.displayed_bssid));
     assert.match(elements.get("composition-current").textContent, new RegExp(value.publication.snapshot.composition.displayed_ssid));
@@ -130,6 +147,7 @@ export async function checkWebUi({html, source, status}) {
     assert.match(text(selections[0]), new RegExp(qbss.bssid));
     assert.match(text(selections[1]), new RegExp(station.bssid));
     assert.match(text(selections[2]), new RegExp(retry.bssid));
+    assert.match(text(selections[2]), /Latest BSSID retry: 100%/);
     assert.match(text(selections[1]), /Advertised QBSS/);
     await settle();
     assert.equal(calls.some(call => call.url === "/apps" || call.options.method === "POST"), false);
@@ -142,7 +160,7 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("direct-capture").checked, false);
     assert.deepEqual(elements.get("channel-width").children.map(option => option.value), ["", "20"]);
 
-    // Hosts are rendered on demand from the same publication; navigation sends
+    // Stations are rendered on demand from the same publication; navigation sends
     // no control, performs no capture work and does not alter graph history.
     const history = structuredClone(value.publication.snapshot.history);
     const originalSession = value.publication.session_id;
@@ -245,6 +263,12 @@ export async function checkWebUi({html, source, status}) {
       assert.ok(entry, "next status poll scheduled");
       timers.delete(entry[0]); await entry[1].fn(); await settle();
     }
+    retryView().history_maximum = 0;
+    value.publication.revision++; await poll();
+    assert.ok(retryFooter().startsWith("Retry maximum (120s): 0%"));
+    retryView().history_maximum = null;
+    value.publication.revision++; await poll();
+    assert.ok(retryFooter().startsWith("Retry maximum (120s): —"));
     tabs.find(button => button.dataset.tab === "hosts").events.click();
     value.publication.snapshot.hosts[0].tx_retry_percent = .25;
     value.publication.snapshot.host_details_limited = true;
@@ -275,7 +299,6 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("session-toggle").disabled, true);
     assert.equal(elements.get("logging-toggle").disabled, true);
     assert.equal(elements.get("export-toggle").disabled, true);
-    assert.equal(elements.get("export-toggle-files").disabled, true);
     assert.equal(elements.get("ap-cu-value").textContent, metrics);
     statusCode = 401; await poll();
     assert.equal(elements.get("login-required").hidden, false);
@@ -306,16 +329,14 @@ export async function checkWebUi({html, source, status}) {
     statusCode = 200;
     assert.equal(elements.get("export-toggle").disabled, false);
     assert.equal(elements.get("export-toggle").textContent, "Start beacon export");
-    assert.equal(elements.get("export-toggle-files").textContent, "Start beacon export");
     const beforeExport = value.publication.session_id;
     await elements.get("export-toggle").events.click(); await settle();
     assert.equal(elements.get("export-toggle").textContent, "Stop beacon export");
-    assert.equal(elements.get("export-toggle-files").textContent, "Stop beacon export");
     assert.match(elements.get("export-status").textContent, /Export active/);
     assert.equal(value.publication.session_id, beforeExport);
-    await elements.get("export-toggle-files").events.click(); await settle();
+    await elements.get("export-toggle").events.click(); await settle();
     assert.equal(elements.get("export-toggle").textContent, "Start beacon export");
-    assert.equal(elements.get("export-toggle-files").textContent, "Start beacon export");
+    assert.match(elements.get("export-status").textContent, /^Export off/);
     value.logging_available = false; await poll();
     assert.equal(elements.get("logging-toggle").disabled, true);
     value.logging_available = true;
@@ -324,7 +345,6 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("session-toggle").disabled, true);
     assert.equal(elements.get("logging-toggle").disabled, true);
     assert.equal(elements.get("export-toggle").disabled, true);
-    assert.equal(elements.get("export-toggle-files").disabled, true);
     value.publication.phase = "stopped"; value.publication.logging.active = false; value.publication.revision++;
     await poll();
     assert.equal(elements.get("session-toggle").textContent, "Start session");

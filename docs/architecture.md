@@ -494,7 +494,7 @@ reuses the writer without starting capture. See [beacon export](beacon-export.md
 `host_tracking.py` builds bounded host detail alongside the existing client
 observations in that same analyzer pass. Immutable `HostState` rows are part of
 `MetricsSnapshot`; web sorting/navigation never recomputes frame statistics.
-See [host observation rules](web-interface.md#hosts-tab).
+See [station observation rules](web-interface.md#stations-tab).
 
 - **FPMS display:** live capture plus LCD artifacts and screen navigation.
 - **FPMS display and log:** the same runtime with logging active.
