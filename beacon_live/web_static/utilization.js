@@ -152,8 +152,9 @@
   function renderComposition() {
     const snapshot = publication.snapshot, comp = snapshot.composition;
     const available = snapshot.history.some(row => row.sample_available);
-    $("composition-detail").textContent = comp.displayed_bssid ? `AP: ${comp.strongest_radio_ap_name || "<no AP name>"} · Vendor: ${comp.strongest_radio_vendor || "<unknown>"}` : "No radio identity available";
-    $("composition-current").textContent = `Displayed: ${reporting(screens.get("composition")?.identity)}`;
+    const hasRadio = comp.strongest_radio_bssids.length > 0;
+    $("composition-detail").textContent = hasRadio ? `AP Name: ${comp.strongest_radio_ap_name || "<no AP name>"}` : "No radio identity available";
+    message("composition-vendor", hasRadio ? `AP Vendor: ${comp.strongest_radio_vendor || "<unknown>"}` : null);
     $("radio-counts").textContent = `Radio BSSIDs: ${number(available ? comp.strongest_radio_bssid_count : null)} · Radio QBSS stations: ${number(available ? comp.strongest_radio_station_count_sum : null)}`;
     $("composition-counts").replaceChildren(...[[comp.bssid_count, "BSSIDs · 120s"], [comp.qbss_bssid_count, "With QBSS"], [comp.estimated_radio_count, "Estimated radios"]].map(([count, label]) => {const item = node("div", "composition-stat"); item.append(node("strong", "", number(available ? count : null)), node("span", "", label)); return item;}));
     $("radio-bssids").replaceChildren(...comp.strongest_radio_bssids.map(bssid => {
@@ -492,10 +493,11 @@
     connection(true);
     loginRequired = false; $("login-required").hidden = true;
     const health = publication.capture_health;
-    if (health) {
-      const age = health.latest_timestamp == null ? null : Math.max(0, value.server_time - health.latest_timestamp);
-      $("capture-health").textContent = `Capture quality · ${number(health.decoded_frames)} decoded frames · ${number(health.bad_fcs_frames)} bad FCS · ${number(health.rejected_records)} rejected rows · ${age == null ? "Waiting for capture timestamps" : `Latest capture ${number(age)}s ago`}${health.fcs_metadata_available ? "" : " · FCS metadata unavailable"}${age > 3 && publication.phase === "running" ? " · Quiet traffic, buffering or capture loss can leave gaps" : ""}`;
-    }
+    const age = health?.latest_timestamp == null ? null : Math.max(0, value.server_time - health.latest_timestamp);
+    $("capture-health").textContent = health
+      ? `Capture quality · ${number(health.decoded_frames)} decoded frames · ${number(health.bad_fcs_frames)} bad FCS · ${number(health.rejected_records)} rejected rows${health.fcs_metadata_available ? "" : " · FCS metadata unavailable"}${age > 3 && publication.phase === "running" ? " · Quiet traffic, buffering or capture loss can leave gaps" : ""}`
+      : "Capture quality unavailable";
+    $("capture-age").textContent = age == null ? "Waiting for capture timestamps" : `Latest capture ${number(age)}s ago`;
     if (changed) {
       renderSession(); renderComposition(); renderMetrics(); renderTable();
       $("host-count").textContent = number(publication.snapshot.window_unique_client_mac_count);

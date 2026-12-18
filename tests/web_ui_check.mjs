@@ -17,6 +17,9 @@ export async function checkWebUi({html, source, status}) {
   async function boot(hosted) {
     const elements = new Map(), docEvents = {}, calls = [], timers = new Map();
     let sequence = 0, now = 100000, value = structuredClone(data), statusCode = 200, headCode = 200;
+    const sampleSecond = value.publication.snapshot.current.second;
+    value.publication.capture_health.latest_timestamp = sampleSecond + 1;
+    value.server_time = sampleSecond + 2.5;
     const availableInterfaces = [
       {id: "root:wlan0", interface: "wlan0", namespace: null, phy: "phy0", mode: "managed"},
       {id: "lab:mon0", interface: "mon0", namespace: "lab", phy: "phy1", mode: "monitor"},
@@ -108,6 +111,9 @@ export async function checkWebUi({html, source, status}) {
     // Embedded state must render before the first asynchronous status response.
     assert.equal(elements.get("phase").textContent, "Running");
     assert.equal(elements.get("updated").textContent, "Received 19:04:05");
+    assert.equal(elements.get("sample-time").textContent, `Last completed sample · ${new Date(sampleSecond * 1000).toLocaleTimeString("en-US", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC"})}`);
+    assert.equal(elements.get("capture-age").textContent, "Latest capture 1.5s ago");
+    assert.doesNotMatch(elements.get("capture-health").textContent, /Latest capture/);
     assert.match(elements.get("session-detail").textContent, /Session already running/);
     assert.match(elements.get("session-id").textContent, new RegExp(value.publication.session_id));
     assert.equal(elements.get("retries-value").textContent, "<1%");
@@ -139,8 +145,9 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.has("export-toggle-files"), false);
     assert.doesNotMatch(html, /One session\. Every view\.|Gaps mean unavailable data|AP QBSS utilization and station counts are advertised|QBSS fields come from each BSSID|Tx\/Rx counts describe captured data/);
     assert.doesNotMatch(text(elements.get("graphs")), /Local survey/);
-    assert.match(elements.get("composition-current").textContent, new RegExp(value.publication.snapshot.composition.displayed_bssid));
-    assert.match(elements.get("composition-current").textContent, new RegExp(value.publication.snapshot.composition.displayed_ssid));
+    assert.equal(elements.has("composition-current"), false);
+    assert.equal(elements.get("composition-detail").textContent, `AP Name: ${value.publication.snapshot.composition.strongest_radio_ap_name}`);
+    assert.equal(elements.get("composition-vendor").textContent, `AP Vendor: ${value.publication.snapshot.composition.strongest_radio_vendor}`);
     assert.equal(elements.get("radio-bssids").children.length, 2);
     assert.equal(elements.get("radio-bssids").children[0].className, "qbss-source");
     const selections = elements.get("selected-bssids").children;
@@ -263,6 +270,9 @@ export async function checkWebUi({html, source, status}) {
       assert.ok(entry, "next status poll scheduled");
       timers.delete(entry[0]); await entry[1].fn(); await settle();
     }
+    value.server_time += 1;
+    await poll();
+    assert.equal(elements.get("capture-age").textContent, "Latest capture 2.5s ago");
     retryView().history_maximum = 0;
     value.publication.revision++; await poll();
     assert.ok(retryFooter().startsWith("Retry maximum (120s): 0%"));
