@@ -403,22 +403,27 @@ scrollable per-second table.
 An abridged wide-terminal example looks like this:
 
 ```text
- 5180 MHz | Band 5 GHz | Channel 36 | Utilization | 120s history | FOLLOW
-BSSIDs 8 QBSS 6 Radios 3 Radio BSSIDs 4 Radio Stations 28       Selected BSSIDs
-Strongest AP: AP-Lobby  Vendor: Example Vendor  Metric   Value BSSID ...
-  # BSSID                RSSI STA SSID             STA max     17 aa:aa:... -45dBm Alpha
-* 1 aa:aa:aa:aa:aa:aa  -45dBm  17 Alpha            RET max     4% aa:aa:... -45dBm Alpha
-  2 aa:aa:aa:aa:aa:ab  -47dBm  11 Guest
-                                                Logging to logs/beacon_live_..._stats.csv
-                                                Logging to logs/beacon_live_..._beacons.jsonl
-QBSS ADC  ▇▇▆▆▅▅▄▄▃▃...              ADC   48%  AVG   55%  MIN   31%
-QBSS CU   ▁▂▂▃▄▃▅▆▅▇...              CU    62%  AVG   44%  MAX   81%
-QBSS STA  ▂▂▃▃▃▄▄▄▄▅...              SUM    28  MAC     9  TOP    17
-FRAME MAC ▁▁▁▂▂▁▃▂▂▃...              SUM    28  MAC     9  TOP    17
-FRAME RET ▁▁▂▁▁▃▂▁▁▂...              RET     4%  AVG    3%  MAX   11%
-BCN LOSS  ▁▁▁▁▂▁▁▃▁▁...              BL      1%  AVG    2%  MAX    8%
-TIME     BSSIDS QBSS_BSSID       SSID                 RSSI  PEAK  ADC%   CU% ...
-14:30:05 8      aa:aa:aa:aa:aa:aa Alpha                -45   -40   48.0   62.0 ...
+ 2412 MHz | Band 2.4 GHz | Channel 1 | Width 20 MHz | Utilization | 120s history | rows 120 | PAUSED 
+BSSIDs 3 QBSS 3 Radios 1 Radio BSSIDs 3 Radio Stations 2                          Selected BSSIDs
+Strongest AP: P-HBLL-3712-AP-01-3714B  Vendor: Aruba                              Metric   Value BSSID                RSSI SSID
+  # BSSID                RSSI STA SSID                                            STA max      1 ec:fc:c6:cb:96:d0  -53dBm eduroam
+* 1 ec:fc:c6:cb:96:d0  -53dBm   1 eduroam                                         RET max     0% ec:fc:c6:cb:96:d1  -52dBm BYU-WiFi
+  2 ec:fc:c6:cb:96:d1  -52dBm   1 BYU-WiFi
+  3 ec:fc:c6:cb:96:d2  -52dBm   0 byu-devices
+QBSS ADC  ▆▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ ADC   83%  AVG   83%  MIN   75%
+QBSS CU   ▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▃▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▃▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▁▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂ CU    15%  AVG   18%  MAX   34%
+QBSS STA  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ SUM     2  MAC     1  TOP     1
+FRAME MAC ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ SUM     2  MAC     1  TOP     1
+FRAME RET ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ RET    0%  AVG    0%  MAX    0%
+BCN LOSS  ▁▁▁▁▁▁▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂▁▁▁▁▁▁▁▁▂▁▁▁▁▁▁▁▁▁▂▁▁▁▁▁▁▁▁▁▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ BL     7%  AVG    3%  MAX   17%
+TIME     BSSIDS QBSS_BSSID        SSID                 RSSI  PEAK  ADC%   CU%    STA_SUM SEL_STA MAC    FRAMES  RET_ELIG RETRY%  TOP_RETRY_BSSID   BCN_EXP LOSS%  
+23:27:19 3      ec:fc:c6:cb:96:d0 eduroam              -56   -53   80.0   20.0   2       1       0      57      28       0.0     ec:fc:c6:cb:96:d1 30      3.3
+23:27:20 3      ec:fc:c6:cb:96:d0 eduroam              -57   -53   81.0   21.2   2       1       0      131     45       0.0     ec:fc:c6:cb:96:d1 30      3.3
+23:27:21 3      ec:fc:c6:cb:96:d0 eduroam              -57   -53   81.0   15.7   2       1       0      45      12       0.0     ec:fc:c6:cb:96:d1 30      3.3
+23:27:22 3      ec:fc:c6:cb:96:d0 eduroam              -56   -53   81.0   17.6   2       1       1      62      29       0.0     ec:fc:c6:cb:96:d1 27      11.1
+
+ ↑/↓ rows  PgUp/PgDn page  Home/End oldest/newest  ←/→ columns  Space pause/resume  q quit 
+
 ```
 
 All BSSID/SSID pairs assigned to the strongest estimated radio are shown at
