@@ -11,6 +11,13 @@ import pytest
 from scripts import install_web_integration as install
 
 WEBUI_1_21_18 = Path(__file__).parent / "fixtures/webui_1_21_18"
+WEBUI_1_21_19 = Path(__file__).parent / "fixtures/webui_1_21_19"
+
+
+def copy_webui_fixture(package, version):
+    shutil.copytree(WEBUI_1_21_18, package)
+    if version == "1.21.19":
+        shutil.copytree(WEBUI_1_21_19, package, dirs_exist_ok=True)
 
 
 @pytest.fixture
@@ -117,6 +124,32 @@ def test_webui_1_21_18_upgrade_repairs_missing_card_with_surviving_route(tmp_pat
     assert [call for call in system.calls if call[1] in {"restart", "reload"}] == [
         ["systemctl", "restart", install.WEB_SERVICE],
     ]
+
+
+def test_fresh_webui_1_21_19_installs_protected_route_and_app_card(tmp_path):
+    package = tmp_path / "wlanpi_webui"
+    copy_webui_fixture(package, "1.21.19")
+    auth = package / "auth/auth.py"
+    application = package / "app.py"
+    cards = package / "templates/partials/apps_cards.html"
+    nginx = package / "wlanpi_webui.conf"
+    platform = package, nginx, tmp_path / "config", tmp_path / install.WEB_SERVICE
+    original = {path: path.read_bytes() for path in (auth, application, cards, nginx)}
+    plan = install.prepare(*platform)
+    assert all(path.read_bytes() == content for path, content in original.items())
+    assert not platform[2].exists()
+
+    system = System()
+    install.apply(plan, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    assert auth.read_bytes() == original[auth]
+    assert application.read_bytes() == original[application]
+    assert cards.read_text().count('href="/utilization/" hx-boost="false"') == 1
+    assert install.strip_managed(cards.read_text(), "card").encode() == original[cards]
+    assert install.strip_managed(nginx.read_text(), "route").encode() == original[nginx]
+    assert nginx.read_text().count("auth_request /auth/check;") == original[nginx].count(
+        b"auth_request /auth/check;"
+    ) + 2
+    assert all(state.content == path.read_bytes() for path, state in install.prepare(*platform).files.items())
 
 
 def test_plan_is_read_only_repeat_install_is_idempotent_and_removal_preserves_custom_cards(platform):

@@ -6,4 +6,5 @@ include samples/iw_survey_sample.txt
 include samples/tshark_qbss_sample.tsv
 recursive-include tests *.py *.mjs *.md *.json *.tsv *.pcap LICENSE
 recursive-include tests/fixtures/webui_1_21_18 *.conf *.html
+recursive-include tests/fixtures/webui_1_21_19 *.html
 global-exclude *.py[cod] .DS_Store

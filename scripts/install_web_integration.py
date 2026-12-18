@@ -46,6 +46,11 @@ AUTH_REVISIONS = {
         frozenset({"ec70110c6e3d73221e99681037ab2a2a5785953e1576d86aedcfab5652e7bfe8"}),
         "8f7336ea5aebb41c8c4dd1873122bf13ecc0ef777ab0fd4ad5f5c7913cb85113", LOGIN_HOOK,
     ),
+    # 1.21.19 (535679c): Apps service controls changed and freshness reaps idle CLI shells.
+    "7329b83cc66b04fd677b42bd85fa29380f29553acce62967acd8a75b404ae2aa": WebUIAuthRevision(
+        frozenset({"ef2fcdb073bf6bc658b48ed71fcd1f95f2402d57f72c236507e71baa9a03fec0"}),
+        "4ed253eed17b374f13b80c0203a1d0b9ce0df6f1da4327bd4334d5d894d84265", LOGIN_HOOK,
+    ),
 }
 # Either reviewed site can survive an upgrade as a Debian conffile. Each has
 # the same internal /auth/check and one insertion anchor in the main TLS server.

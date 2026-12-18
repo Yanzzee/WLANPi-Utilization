@@ -34,7 +34,7 @@ from beacon_live.web import create_app
 from scripts import install_web_integration as install
 from scripts.install_web_integration import proxy_headers
 from test_service import service, until
-from test_web_install import WEBUI_1_21_18
+from test_web_install import copy_webui_fixture
 
 NGINX = os.environ.get("UTILIZATION_TEST_NGINX") or shutil.which("nginx")
 pytestmark = pytest.mark.skipif(not NGINX or not shutil.which("openssl"), reason="Optional real Nginx TLS/auth_request integration")
@@ -99,7 +99,7 @@ def webui_signin_app(package, store, monkeypatch):
         isinstance(target, ast.Name) and target.id in {"POLL_HEADER", "BACKGROUND_ENDPOINTS", "STATIC_ENDPOINTS"}
         for target in node.targets)]
     exec(compile(ast.Module(body=[*settings, *hooks], type_ignores=[]), str(package / "app.py"), "exec"),
-         vars(auth) | {"app": app, "is_htmx": lambda request: False})
+         vars(auth) | {"app": app, "is_htmx": lambda request: False, "reap_shell": lambda: None})
 
     @app.get("/apps")
     def apps():
@@ -108,27 +108,29 @@ def webui_signin_app(package, store, monkeypatch):
     return app, clock, account
 
 
-def test_webui_upgrade_repaired_launcher_opens_utilization_with_platform_signin(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("version", "preserve_route"), [("1.21.18", True), ("1.21.19", False)])
+def test_webui_launcher_opens_utilization_with_platform_signin(tmp_path, monkeypatch, version, preserve_route):
     # Short socket paths work on both Linux and macOS.
     with tempfile.TemporaryDirectory(prefix="ut-up-", dir="/tmp") as folder:
         root = Path(folder)
         (root / "logs").mkdir()
         package = tmp_path / "wlanpi_webui"
-        shutil.copytree(WEBUI_1_21_18, package)
+        copy_webui_fixture(package, version)
         config_dir = root / "config"
         site = root / "webui.conf"
         shutil.copyfile(package / "wlanpi_webui.conf", site)
         unit = root / install.WEB_SERVICE
-        first = install.prepare(package, site, config_dir, unit)
-        # Apply a previously installed route and leave the package's replaced template in place.
-        for path, state in first.files.items():
-            if path.suffix != ".html":
-                path.parent.mkdir(exist_ok=True)
-                install._atomic_write(path, state)
-        repair = install.prepare(package, site, config_dir, unit)
+        plan = install.prepare(package, site, config_dir, unit)
         cards = package / "templates/partials/apps_cards.html"
         assert b'/utilization/' not in cards.read_bytes()
-        install._atomic_write(cards, repair.files[cards])
+        # For an upgrade, Debian preserves the route but replaces the card template.
+        for path, state in plan.files.items():
+            if not preserve_route or path != cards:
+                path.parent.mkdir(exist_ok=True)
+                install._atomic_write(path, state)
+        if preserve_route:
+            repair = install.prepare(package, site, config_dir, unit)
+            install._atomic_write(cards, repair.files[cards])
 
         front, backend, auth_socket = (root / name for name in ("front.sock", "backend.sock", "auth.sock"))
         cert, key = root / "cert.pem", root / "key.pem"
@@ -166,7 +168,7 @@ http {{
         assert syntax.returncode == 0, syntax.stderr
         auth, clock, account = webui_signin_app(package, root / "sessions.json", monkeypatch)
         auth_server = serve_unix(auth, auth_socket)
-        app_server = serve_unix(create_app(proxy_token=repair.token, log_directory=tmp_path), backend)
+        app_server = serve_unix(create_app(proxy_token=plan.token, log_directory=tmp_path), backend)
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         class Connection(http.client.HTTPConnection):

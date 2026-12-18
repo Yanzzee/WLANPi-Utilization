@@ -1,0 +1,117 @@
+<div class="uk-grid-small uk-child-width-1-1 uk-child-width-1-2@m" uk-grid>
+
+    <div>
+      <div class="uk-card uk-card-default uk-card-body app-card">
+        <div class="app-card-head">
+          <span class="app-icon" uk-icon="icon: download; ratio: 1.6"></span>
+          <div>
+            <h2 class="uk-card-title uk-margin-remove-bottom">Speedtest</h2>
+          </div>
+        </div>
+        <p class="uk-text-meta">Measure download and upload throughput.</p>
+        <p class="app-actions">
+          <a class="uk-button uk-button-primary" href="/speedtest/librespeed">Launch</a>
+          <a class="uk-button uk-button-default" href="/app/librespeed/results" hx-get="/app/librespeed/results"
+            hx-target="#content" hx-swap="innerHTML" hx-push-url="true" hx-indicator=".progress">Results</a>
+        </p>
+      </div>
+    </div>
+
+    {% if profiler_installed %}
+    <div>
+      <div id="apps-profiler-card" class="uk-card uk-card-default uk-card-body app-card">
+        <div class="app-card-head">
+          <span class="app-icon" uk-icon="icon: users; ratio: 1.6"></span>
+          <div>
+            <h2 class="uk-card-title uk-margin-remove-bottom">Profiler</h2>
+            <p class="app-status {{ profiler_state_class }}">{{ profiler_state_label }}</p>
+          </div>
+        </div>
+        <p class="uk-text-meta">Determine wireless client capabilities from association frames.</p>
+        <p class="app-actions">
+          {{ profiler_toggle|safe }}
+          <a href="/profiler/profiles" class="uk-button {% if profiler_running %}uk-button-primary{% else %}uk-button-default{% endif %}"
+            hx-get="/profiler/profiles" hx-target="#content" hx-swap="innerHTML" hx-push-url="true"
+            hx-indicator=".progress">Launch</a>
+        </p>
+        {% if profiler_settling %}
+        <span hidden hx-get="/apps/cards" hx-trigger="load delay:3s" hx-select="#apps-profiler-card"
+          hx-target="#apps-profiler-card" hx-swap="outerHTML"></span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if kismet_installed %}
+    <div>
+      <div id="apps-kismet-card" class="uk-card uk-card-default uk-card-body app-card">
+        <div class="app-card-head">
+          <span class="app-icon" uk-icon="icon: receiver; ratio: 1.6"></span>
+          <div>
+            <h2 class="uk-card-title uk-margin-remove-bottom">Kismet</h2>
+            <p class="app-status {{ kismet_state_class }}">{{ kismet_state_label }}</p>
+          </div>
+        </div>
+        <p class="uk-text-meta">Wi-Fi, Bluetooth, RF, and more.</p>
+        <p class="app-actions">
+          {{ kismet_toggle|safe }}
+          {% if kismet_running %}
+          <a class="uk-button uk-button-primary" href="/kismet" target="_blank">Launch Kismet</a>
+          {% endif %}
+        </p>
+        {% if kismet_settling %}
+        <span hidden hx-get="/apps/cards" hx-trigger="load delay:3s" hx-select="#apps-kismet-card"
+          hx-target="#apps-kismet-card" hx-swap="outerHTML"></span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if cockpit_installed %}
+    <div>
+      <div class="uk-card uk-card-default uk-card-body app-card">
+        <div class="app-card-head">
+          <span class="app-icon" uk-icon="icon: desktop; ratio: 1.6"></span>
+          <div>
+            <h2 class="uk-card-title uk-margin-remove-bottom">Cockpit</h2>
+          </div>
+        </div>
+        <p class="uk-text-meta">System management console.</p>
+        <p class="app-actions">
+          <a class="uk-button uk-button-primary" href="/cockpit" target="_blank" rel="noopener">Launch</a>
+        </p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if grafana_installed %}
+    <div>
+      <div id="apps-grafana-card" class="uk-card uk-card-default uk-card-body app-card">
+        <div class="app-card-head">
+          <span class="app-icon" uk-icon="icon: database; ratio: 1.6"></span>
+          <div>
+            <h2 class="uk-card-title uk-margin-remove-bottom">Grafana</h2>
+            <p class="app-status {{ grafana_state_class }}">{{ grafana_state_label }}</p>
+          </div>
+        </div>
+        <p class="uk-text-meta">Dashboards and graphs from collected telemetry.</p>
+        <p class="app-actions">
+          {{ grafana_toggle|safe }}
+          <a class="uk-button uk-button-default" href="/grafana" hx-get="/grafana" hx-target="#content"
+            hx-swap="innerHTML" hx-push-url="true" hx-indicator=".progress">Data streams</a>
+          {% if grafana_state == 'running' %}
+          <a class="uk-button uk-button-primary" href="/grafana_url" target="_blank"
+            data-action="launch-grafana">Launch Grafana</a>
+          {% endif %}
+        </p>
+        {% if grafana_settling %}
+        {# Re-render only this card until Grafana settles; the other cards keep focus. #}
+        <span hidden hx-get="/apps/cards" hx-trigger="load delay:3s" hx-select="#apps-grafana-card"
+          hx-target="#apps-grafana-card" hx-swap="outerHTML"></span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>

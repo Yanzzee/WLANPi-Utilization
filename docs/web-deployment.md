@@ -96,6 +96,17 @@ That check runs the WebUI's existing session registry, expiry and new account
 revalidation logic. The Grafana and LibreSpeed listeners are left to the
 packaged site.
 
+WebUI **1.21.19** is also supported. All four preflight fingerprints from
+the fresh WLAN Pi OS 26 Trixie image match
+[535679c](https://github.com/WLAN-Pi/wlanpi-webui/tree/535679c3d8ff3536e7dcf05f6405f0cf5b65c2f2).
+This revision changes the Apps service controls and adds CLI shell cleanup
+to the freshness hook. It retains the same session checks and Nginx site.
+If an older Utilization checkout reports **Unsupported WebUI auth module**
+for this image, use a checkout with 1.21.19 support and rerun the standard
+installer. A positive `integration_candidate` from `pi_web_preflight.py`
+means the expected hooks were detected. Use the installer's `--check` to
+confirm support for the exact files.
+
 If the upgraded package removes only the Apps card, rerun
 `sudo ./scripts/install_wlanpi_fpms.sh`. The web integration step restores the
 card and reloads WebUI. It reuses the existing managed route and private token
