@@ -138,25 +138,29 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(graph("retry").children[0].children[1].textContent, "<1%");
     assert.equal(retryFooter(), `Maximum: ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`);
     assert.equal(footer("retry").children.length, 1);
-    assert.equal(text(footer("beacons")), `BSSID count: ${value.publication.snapshot.beacons.bssids.length}`);
+    assert.equal(text(footer("beacons")), `BSSID above -75 dBm count: ${value.publication.snapshot.beacons.bssids.length}`);
+    assert.match(text(graph("cu").children[1]), /QBSS load/);
+    assert.match(text(graph("admission_capacity").children[1]), /QBSS ADC/);
+    assert.match(text(graph("beacons").children[1]), /Missing \/ expected/);
     assert.ok(text(footer("cu")).includes(qbss.bssid));
     assert.ok(text(footer("admission_capacity")).includes(qbss.bssid));
     assert.doesNotMatch(text(footer("cu")) + text(footer("admission_capacity")), /QBSS source/);
-    assert.match(footer("total_station_count").children[0].textContent, /^Station maximum: \d+$/);
+    assert.equal(footer("total_station_count").children[0].textContent,
+      `Station maximum: ${value.publication.snapshot.top_station_count} · Active: ${value.publication.snapshot.current.unique_client_mac_count}`);
     assert.ok(footer("total_station_count").children[1].textContent.includes(station.bssid));
     assert.match(graph("total_station_count").children[0].children[1].textContent, /^\d+$/);
     assert.equal(graph("bssid_history").children[0].children[0].textContent, "BSSIDs detected");
     assert.match(graph("bssid_history").children[0].children[1].textContent, /^\d+$/);
     assert.equal(footer("bssid_history"), undefined);
-    const bssidAxisTop = () => graph("bssid_history").children.find(child => child.attributes.role === "img")
-      .children.filter(child => child.attributes["text-anchor"] === "end").at(-2).textContent;
-    assert.equal(bssidAxisTop(), "10");
+    const bssidAxisLabels = () => graph("bssid_history").children.find(child => child.attributes.role === "img")
+      .children.filter(child => child.attributes["text-anchor"] === "end").slice(0, -1).map(child => child.textContent);
+    assert.deepEqual(bssidAxisLabels(), ["0", "3", "6", "9", "12"]);
     assert.doesNotMatch(html, /<h[23]>(Log files|Beacon pcapng export)<\/h[23]>/);
     assert.equal(elements.has("local-cu-value"), false);
     assert.equal(elements.has("bssids-value"), false);
     assert.match(text(elements.get("graphs")), /Observed active stations/);
     assert.deepEqual(elements.get("metrics").children.map(card => card.children[0].textContent), [
-      "QBSS utilization", "Admission capacity",
+      "QBSS utilization", "QBSS admission capacity",
       "QBSS station count · sum", "Observed active stations",
       "Retries", "Beacon loss",
     ]);
@@ -323,10 +327,10 @@ export async function checkWebUi({html, source, status}) {
     const previousBssidCount = olderBssidSample.unique_bssid_count;
     olderBssidSample.unique_bssid_count = 15;
     value.publication.revision++; await poll();
-    assert.equal(bssidAxisTop(), "15");
+    assert.equal(bssidAxisLabels().at(-1), "15");
     olderBssidSample.unique_bssid_count = previousBssidCount;
     value.publication.revision++; await poll();
-    assert.equal(bssidAxisTop(), "10");
+    assert.deepEqual(bssidAxisLabels(), ["0", "3", "6", "9", "12"]);
     tabs.find(button => button.dataset.tab === "hosts").events.click();
     value.publication.snapshot.hosts[0].tx_retry_percent = .25;
     value.publication.snapshot.host_details_limited = true;

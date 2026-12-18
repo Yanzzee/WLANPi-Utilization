@@ -210,7 +210,7 @@ samples break the line. Nonzero retries below 1% display as `<1%`. The retry
 graph shows the latest completed channel percentage at the top and the
 maximum completed channel percentage over 120 seconds in the footer. The
 Beacon loss graph shows the count of eligible BSSIDs for the displayed sample.
-BSSIDs detected uses a 0–10 scale and expands to fit higher counts in the
+BSSIDs detected uses a 0–12 scale and expands to fit higher counts in the
 displayed history.
 Capture width,
 collecting state, partial-coverage notices, errors, and logging/disk warnings

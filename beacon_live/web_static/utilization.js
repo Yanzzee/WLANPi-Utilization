@@ -109,7 +109,7 @@
 
   const metricDefinitions = [
     ["ap-cu", "QBSS utilization", "teal"],
-    ["admission", "Admission capacity", "blue"],
+    ["admission", "QBSS admission capacity", "blue"],
     ["stations", "QBSS station count · sum", "orange"],
     ["clients", "Observed active stations", "teal"],
     ["retries", "Retries", "purple"],
@@ -183,11 +183,11 @@
   }
 
   const graphDefinitions = [
-    {id: "cu", title: "Channel utilization", series: [["AP QBSS", "teal", "cu"]]},
+    {id: "cu", title: "Channel utilization", series: [["QBSS load", "teal", "cu"]]},
     {id: "total_station_count", title: "Station counts", series: [["QBSS stations · sum", "orange", "total_station_count"], ["Observed active stations", "teal", "unique_client_mac_count"]]},
     {id: "retry", title: "Retry percentage", series: [["Retries / eligible frames", "purple", "retry"]]},
-    {id: "beacons", title: "Beacon loss", series: [["Above −75 dBm", "orange", "beacons"]]},
-    {id: "admission_capacity", title: "Admission capacity", series: [["Selected AP", "blue", "admission_capacity"]]},
+    {id: "beacons", title: "Beacon loss", series: [["Missing / expected", "orange", "beacons"]]},
+    {id: "admission_capacity", title: "Admission capacity", series: [["QBSS ADC", "blue", "admission_capacity"]]},
     {id: "bssid_history", title: "BSSIDs detected", series: [["Per completed second", "teal", "unique_bssid_count"]]},
   ];
 
@@ -205,7 +205,7 @@
     const oldest = newest - snapshot.window_seconds + 1;
     const datasets = definition.series.map(([, , key]) => graphSeries(key));
     const counts = ["total_station_count", "bssid_history"].includes(definition.id);
-    const max = counts ? Math.max(definition.id === "total_station_count" ? 64 : 10, ...datasets.flat().map(point => point.value ?? 0)) : 100;
+    const max = counts ? Math.max(definition.id === "total_station_count" ? 64 : 12, ...datasets.flat().map(point => point.value ?? 0)) : 100;
     const x = second => 38 + (second - oldest) / Math.max(1, snapshot.window_seconds - 1) * 518;
     const y = value => 153 - Math.min(max, Math.max(0, value)) / max * 128;
     const card = node("article", `graph-card${definition.id === chosenGraph ? " mobile-selected" : ""}`); card.dataset.graph = definition.id;
@@ -241,9 +241,12 @@
     if (definition.id === "retry") {
       caption.append(node("p", "", `Maximum: ${percent(view?.history_maximum, true)}`));
     } else if (definition.id === "beacons") {
-      caption.append(node("p", "", `BSSID count: ${number(snapshot.beacons.bssids.length)}`));
+      caption.append(node("p", "", `BSSID above -75 dBm count: ${number(snapshot.beacons.bssids.length)}`));
     } else if (identity) {
-      if (definition.id === "total_station_count") caption.append(node("p", "", stationMaximum()));
+      if (definition.id === "total_station_count") {
+        const active = snapshot.current.sample_available ? snapshot.current.unique_client_mac_count : null;
+        caption.append(node("p", "", `${stationMaximum()} · Active: ${number(active)}`));
+      }
       caption.append(node("p", "", reporting(identity)));
     }
     if (caption.childElementCount) card.append(caption);
