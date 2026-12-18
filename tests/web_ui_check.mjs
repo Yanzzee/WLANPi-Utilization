@@ -111,8 +111,8 @@ export async function checkWebUi({html, source, status}) {
     // Embedded state must render before the first asynchronous status response.
     assert.equal(elements.get("phase").textContent, "Running");
     assert.equal(elements.get("updated").textContent, "Received 19:04:05");
-    assert.equal(elements.get("sample-time").textContent, `Last completed sample · ${new Date(sampleSecond * 1000).toLocaleTimeString("en-US", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC"})}`);
-    assert.equal(elements.get("capture-age").textContent, "Latest capture 1.5s ago");
+    assert.equal(elements.get("sample-time").textContent, `Displayed sample · ${new Date(sampleSecond * 1000).toLocaleTimeString("en-US", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC"})}`);
+    assert.equal(elements.has("capture-age"), false);
     assert.doesNotMatch(elements.get("capture-health").textContent, /Latest capture/);
     assert.match(elements.get("session-detail").textContent, /Session already running/);
     assert.match(elements.get("session-id").textContent, new RegExp(value.publication.session_id));
@@ -138,8 +138,9 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.has("bssids-value"), false);
     assert.match(text(elements.get("graphs")), /Observed active stations/);
     assert.deepEqual(elements.get("metrics").children.map(card => card.children[0].textContent), [
-      "AP QBSS utilization", "QBSS station count · sum", "Retries",
-      "Admission capacity", "Observed active stations", "Beacon loss",
+      "QBSS utilization", "Admission capacity",
+      "QBSS station count · sum", "Observed active stations",
+      "Retries", "Beacon loss",
     ]);
     assert.match(html, /data-tab="hosts">Stations /);
     assert.equal(elements.has("export-toggle-files"), false);
@@ -150,12 +151,18 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("composition-vendor").textContent, `AP Vendor: ${value.publication.snapshot.composition.strongest_radio_vendor}`);
     assert.equal(elements.get("radio-bssids").children.length, 2);
     assert.equal(elements.get("radio-bssids").children[0].className, "qbss-source");
-    const selections = elements.get("selected-bssids").children;
-    assert.match(text(selections[0]), new RegExp(qbss.bssid));
-    assert.match(text(selections[1]), new RegExp(station.bssid));
-    assert.match(text(selections[2]), new RegExp(retry.bssid));
-    assert.match(text(selections[2]), /Latest BSSID retry: 100%/);
-    assert.match(text(selections[1]), /Advertised QBSS/);
+    assert.deepEqual(elements.get("composition-counts").children.map(card => card.children[1].textContent),
+      ["Estimated radios", "BSSIDs", "With QBSS"]);
+    assert.equal(elements.has("selected-bssids"), false);
+    assert.doesNotMatch(html, /Automatic metric sources|Latest beacon values · automatically/);
+    assert.doesNotMatch(elements.get("session-detail").textContent, /Capture continues when views close/);
+    assert.match(elements.get("ap-cu-source").textContent, /Zulu · Classroom East · 02:00:00:00:00:10 · -42 dBm/);
+    assert.equal(elements.get("admission-source").textContent, elements.get("ap-cu-source").textContent);
+    assert.ok(elements.get("stations-source").textContent.includes(station.bssid));
+    assert.match(elements.get("stations-detail").textContent, /Advertised QBSS/);
+    assert.match(elements.get("retries-source").textContent, /Highest BSSID retry in sample: 100% · Alpha · Faculty · 02:00:00:00:00:11 · -43 dBm/);
+    assert.match(elements.get("loss-source").textContent, /Strongest eligible BSSID · Zulu · Classroom East/);
+    assert.match(elements.get("clients-detail").textContent, /Across the channel/);
     await settle();
     assert.equal(calls.some(call => call.url === "/apps" || call.options.method === "POST"), false);
     assert.equal(calls.some(call => call.url.endsWith("interfaces")), false);
@@ -270,9 +277,9 @@ export async function checkWebUi({html, source, status}) {
       assert.ok(entry, "next status poll scheduled");
       timers.delete(entry[0]); await entry[1].fn(); await settle();
     }
-    value.server_time += 1;
+    value.server_time += 2;
     await poll();
-    assert.equal(elements.get("capture-age").textContent, "Latest capture 2.5s ago");
+    assert.match(elements.get("capture-health").textContent, /Quiet traffic, buffering or capture loss/);
     retryView().history_maximum = 0;
     value.publication.revision++; await poll();
     assert.ok(retryFooter().startsWith("Retry maximum (120s): 0%"));

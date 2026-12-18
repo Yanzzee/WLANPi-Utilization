@@ -32,7 +32,7 @@
       <div class="actions"><span id="logging-state" class="logging-state">Logging —</span><button id="logging-toggle" class="button secondary" disabled>Start logging</button><button id="export-toggle" class="button secondary" disabled>Start beacon export</button><button id="session-toggle" class="button primary" disabled>Start session</button></div>
       <div class="capture-diagnostics muted">
         <p id="capture-health">Capture quality unavailable</p>
-        <p class="capture-times"><span id="updated">Waiting for the service</span><span id="sample-time">No completed sample</span><span id="capture-age">Waiting for capture timestamps</span></p>
+        <p class="capture-times"><span id="updated">Waiting for the service</span><span id="sample-time">No completed sample</span></p>
       </div>
     </section>
     <div id="notice" class="notice" role="status" hidden></div>
@@ -46,22 +46,24 @@
       <span class="nav-caption">Shared <span id="window-label">120</span>-second history</span>
     </nav>
     <section id="overview" class="panel" aria-label="Overview">
-      <section class="composition" aria-labelledby="composition-title">
-        <div class="section-heading"><h2 id="composition-title">Channel composition</h2><div id="composition-counts" class="composition-counts"></div></div>
-        <div class="composition-layout">
+      <div class="channel-overview">
+        <section class="composition" aria-labelledby="composition-title">
+          <div class="section-heading"><h2 id="composition-title">Channel composition</h2></div>
+          <div id="composition-counts" class="composition-counts"></div>
           <div class="radio-details"><h3>Strongest radio</h3><p id="composition-detail">Waiting for beacon observations</p><p id="composition-vendor" hidden></p><p id="radio-counts" class="muted"></p>
             <div class="table-wrap"><table><caption class="sr-only">BSSIDs grouped with the strongest radio. The QBSS source is marked when it belongs to this radio.</caption><thead><tr><th scope="col">SSID / BSSID</th><th scope="col">RSSI</th><th scope="col">QBSS stations</th></tr></thead><tbody id="radio-bssids"></tbody></table></div>
           </div>
-          <div class="selection-details"><h3>Selected BSSIDs</h3><div id="selected-bssids" class="selected-bssids"></div><p class="muted">Automatic metric sources; these may belong to different radios.</p></div>
-        </div>
-      </section>
-      <div class="section-heading"><h2>Metrics</h2></div>
-      <div id="metrics" class="metric-grid"></div>
+        </section>
+        <section aria-labelledby="metrics-title">
+          <div class="section-heading"><h2 id="metrics-title">Metrics</h2></div>
+          <div id="metrics" class="metric-grid"></div>
+        </section>
+      </div>
       <div class="section-heading graph-heading"><h2>Rolling history</h2><label class="mobile-graph">Graph <select id="graph-choice" aria-label="Visible graph on small screens"><option value="cu">Utilization</option><option value="total_station_count">Stations</option><option value="retry">Retries</option><option value="beacons">Beacon loss</option><option value="admission_capacity">Admission capacity</option><option value="bssid_history">BSSIDs</option></select></label></div>
       <div id="graphs" class="graph-grid"></div>
     </section>
     <section id="bssids" class="panel" aria-label="BSSID table" hidden>
-      <div class="section-heading"><h2>Observed BSSIDs</h2><span class="muted">Latest beacon values · automatically selected reporting source</span></div>
+      <div class="section-heading"><h2>Observed BSSIDs</h2></div>
       <div class="table-wrap"><table><caption class="sr-only">Latest beacon values and rolling-window observations. Column buttons change table order only.</caption><thead><tr>
         <th scope="col"><button data-sort="ssid">SSID / BSSID</button></th><th scope="col"><button data-sort="latest_ap_name">AP name</button></th><th scope="col" aria-sort="descending"><button data-sort="latest_rssi_dbm">RSSI ↓</button></th><th scope="col"><button data-sort="latest_qbss_cu_percent">QBSS CU</button></th><th scope="col"><button data-sort="latest_station_count">QBSS stations</button></th><th scope="col"><button data-sort="window_unique_client_mac_count">Observed active stations · 120s</button></th><th scope="col"><button data-sort="window_retry_percent">Retries · 120s</button></th><th scope="col">Admission · 32µs units</th><th scope="col">Last beacon</th>
       </tr></thead><tbody id="bssid-rows"></tbody></table><p id="bssid-empty" class="empty">No beacon observations in the current window.</p></div>

@@ -32,14 +32,14 @@
   const reporting = identity => {
     if (!identity?.bssid) return identity?.unavailable_text || "No reporting BSSID available";
     const state = publication.snapshot.bssids.find(row => row.bssid === identity.bssid);
-    return `${state?.latest_ap_name ? `${state.latest_ap_name} · ` : ""}${identity.ssid || "<Hidden SSID>"} · ${identity.bssid} · ${number(identity.rssi_dbm)} dBm`;
+    const signal = identity.rssi_dbm == null ? "RSSI unavailable" : `${number(identity.rssi_dbm)} dBm`;
+    return `${state?.latest_ap_name ? `${state.latest_ap_name} · ` : ""}${identity.ssid || "<Hidden SSID>"} · ${identity.bssid} · ${signal}`;
   };
   function activeSession(value) {return ["starting", "running", "stopping"].includes(value.phase);}
   function stationSource() {return publication.snapshot.top_station_source === "mac" ? "Observed active stations · 120s" : "Advertised QBSS";}
   function sourceLabel(key) {
     if (["cu", "admission_capacity"].includes(key)) return "QBSS source";
     if (key === "total_station_count") return `Station maximum: ${number(publication.snapshot.top_station_count)} · ${stationSource()}`;
-    if (key === "retry") return `Latest BSSID retry: ${percent(publication.snapshot.retry_bssids.find(row => row.bssid === publication.snapshot.top_retry_bssid)?.window_retry_percent, true)}`;
     return "Strongest eligible BSSID";
   }
 
@@ -110,11 +110,11 @@
   }
 
   const metricDefinitions = [
-    ["ap-cu", "AP QBSS utilization", "teal"],
-    ["stations", "QBSS station count · sum", "orange"],
-    ["retries", "Retries", "purple"],
+    ["ap-cu", "QBSS utilization", "teal"],
     ["admission", "Admission capacity", "blue"],
+    ["stations", "QBSS station count · sum", "orange"],
     ["clients", "Observed active stations", "teal"],
+    ["retries", "Retries", "purple"],
     ["loss", "Beacon loss", "orange"],
   ];
   for (const [id, label, color] of metricDefinitions) {
@@ -122,29 +122,39 @@
     card.append(node("h3", "metric-label", label));
     const value = node("div", "metric-value unavailable", "—"); value.id = `${id}-value`;
     const detail = node("div", "metric-detail", "Waiting for completed data"); detail.id = `${id}-detail`;
-    card.append(value, detail); $("metrics").append(card);
+    card.append(value, detail);
+    if (id !== "clients") {
+      const source = node("div", "metric-source"); source.id = `${id}-source`; source.hidden = true;
+      card.append(source);
+    }
+    $("metrics").append(card);
   }
 
-  function metric(id, value, detail) {
+  function metric(id, value, detail, source) {
     $(`${id}-value`).textContent = value;
     $(`${id}-value`).classList.toggle("unavailable", value === "—");
     $(`${id}-detail`).textContent = detail;
     $(`${id}-detail`).title = detail;
+    if (source !== undefined) message(`${id}-source`, source);
   }
 
   function renderMetrics() {
     const snapshot = publication.snapshot, c = snapshot.current;
     const available = snapshot.generated_at != null && snapshot.history.some(row => row.sample_available) && c.sample_available;
     const value = key => available ? c[key] : null;
-    const selected = reporting(screens.get("cu")?.identity);
-    metric("ap-cu", percent(value("selected_qbss_cu_percent")), selected);
-    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only");
-    metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), selected);
-    metric("stations", number(value("qbss_station_count_sum")), available ? `${sourceLabel("total_station_count")} · ${reporting(screens.get("total_station_count")?.identity)}` : "Advertised QBSS counts");
-    metric("clients", number(value("unique_client_mac_count")), `${number(available ? snapshot.window_unique_client_mac_count : null)} distinct client MACs in the rolling window`);
-    metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception");
+    const identity = key => available ? screens.get(key)?.identity : null;
+    const qbss = identity("cu"), station = identity("total_station_count");
+    const retry = identity("retry"), beacon = identity("beacons");
+    const retryRate = snapshot.retry_bssids.find(row => row.bssid === retry?.bssid)?.window_retry_percent;
+    const retryLabel = retryRate > 0 ? `Highest BSSID retry in sample: ${percent(retryRate, true)}` : "Strongest BSSID (no per-BSSID retries)";
+    metric("ap-cu", percent(value("selected_qbss_cu_percent")), "QBSS source", qbss ? reporting(qbss) : null);
+    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", retry?.bssid ? `${retryLabel} · ${reporting(retry)}` : null);
+    metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), "QBSS source", qbss ? reporting(qbss) : null);
+    metric("stations", number(value("qbss_station_count_sum")), station?.bssid ? sourceLabel("total_station_count") : "Advertised QBSS counts", station?.bssid ? reporting(station) : null);
+    metric("clients", number(value("unique_client_mac_count")), `Across the channel · ${number(available ? snapshot.window_unique_client_mac_count : null)} distinct MACs in the rolling window`);
+    metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception", beacon?.bssid ? `Strongest eligible BSSID · ${reporting(beacon)}` : null);
     const collecting = publication.collecting && ["starting", "running"].includes(publication.phase);
-    $("sample-time").textContent = available ? `Last completed sample · ${timeLabel(c.second)}${collecting ? " · Collecting" : ""}` : collecting ? "Collecting the first complete sample" : "No completed sample available";
+    $("sample-time").textContent = available ? `Displayed sample · ${timeLabel(c.second)}${collecting ? " · Collecting" : ""}` : collecting ? "Collecting the first complete sample" : "No completed sample available";
     $("window-label").textContent = number(snapshot.window_seconds);
     $("bssid-count").textContent = number(snapshot.bssids.length);
   }
@@ -156,7 +166,7 @@
     $("composition-detail").textContent = hasRadio ? `AP Name: ${comp.strongest_radio_ap_name || "<no AP name>"}` : "No radio identity available";
     message("composition-vendor", hasRadio ? `AP Vendor: ${comp.strongest_radio_vendor || "<unknown>"}` : null);
     $("radio-counts").textContent = `Radio BSSIDs: ${number(available ? comp.strongest_radio_bssid_count : null)} · Radio QBSS stations: ${number(available ? comp.strongest_radio_station_count_sum : null)}`;
-    $("composition-counts").replaceChildren(...[[comp.bssid_count, "BSSIDs · 120s"], [comp.qbss_bssid_count, "With QBSS"], [comp.estimated_radio_count, "Estimated radios"]].map(([count, label]) => {const item = node("div", "composition-stat"); item.append(node("strong", "", number(available ? count : null)), node("span", "", label)); return item;}));
+    $("composition-counts").replaceChildren(...[[comp.estimated_radio_count, "Estimated radios"], [comp.bssid_count, "BSSIDs"], [comp.qbss_bssid_count, "With QBSS"]].map(([count, label]) => {const item = node("div", "composition-stat"); item.append(node("strong", "", number(available ? count : null)), node("span", "", label)); return item;}));
     $("radio-bssids").replaceChildren(...comp.strongest_radio_bssids.map(bssid => {
       const state = snapshot.bssids.find(row => row.bssid === bssid);
       const row = node("tr"), identity = node("td"), ssid = node("div", "ssid", state?.ssid || "<Hidden SSID>");
@@ -165,9 +175,6 @@
       identity.append(ssid, node("div", "mac", bssid));
       row.append(identity, node("td", "", `${number(state?.peak_rssi_dbm ?? state?.latest_rssi_dbm)} dBm`), node("td", "", number(state?.latest_station_count)));
       return row;
-    }));
-    $("selected-bssids").replaceChildren(...["cu", "total_station_count", "retry", "beacons"].map(key => {
-      const item = node("div", "selected-bssid"); item.append(node("strong", "", sourceLabel(key)), node("p", "", reporting(screens.get(key)?.identity))); return item;
     }));
   }
 
@@ -301,7 +308,8 @@
     const iface = target?.interface || (cfg?.iface === "auto" ? "Automatic interface" : cfg?.iface);
     const netns = target ? target.namespace : cfg?.netns;
     $("tuning").textContent = cfg ? `${cfg.band ? `${cfg.band} GHz · ` : ""}Channel ${actual?.primary_channel || cfg.channel}${primary ? ` · ${primary} MHz primary` : ""} · ${widthLabel}` : "No session";
-    $("session-detail").textContent = cfg ? `${cfg.capture_backend === "core" ? "Core" : "Direct"} capture · ${iface}${netns ? ` · Namespace ${netns}` : ""} · ${centerLabel ? `Center ${centerLabel} MHz${actual ? publication.capture_definition_verified ? "" : " (unverified)" : " requested"}` : "Center frequency pending"}${activePhases.has(phase) ? `${publication.session_id === attachedSession ? " · Session already running" : ""} · Capture continues when views close` : " · Retained final history"}` : "Start a session to collect live channel metrics.";
+    const sessionLabel = activePhases.has(phase) ? publication.session_id === attachedSession ? " · Session already running" : "" : " · Retained final history";
+    $("session-detail").textContent = cfg ? `${cfg.capture_backend === "core" ? "Core" : "Direct"} capture · ${iface}${netns ? ` · Namespace ${netns}` : ""} · ${centerLabel ? `Center ${centerLabel} MHz${actual ? publication.capture_definition_verified ? "" : " (unverified)" : " requested"}` : "Center frequency pending"}${sessionLabel}` : "Start a session to collect live channel metrics.";
     $("session-id").textContent = publication.session_id ? `Session ${publication.session_id}` : "No capture session";
     $("logging-state").textContent = publication.logging.active ? "● Logging active" : "Logging off";
     $("logging-state").classList.toggle("active", publication.logging.active);
@@ -497,7 +505,6 @@
     $("capture-health").textContent = health
       ? `Capture quality · ${number(health.decoded_frames)} decoded frames · ${number(health.bad_fcs_frames)} bad FCS · ${number(health.rejected_records)} rejected rows${health.fcs_metadata_available ? "" : " · FCS metadata unavailable"}${age > 3 && publication.phase === "running" ? " · Quiet traffic, buffering or capture loss can leave gaps" : ""}`
       : "Capture quality unavailable";
-    $("capture-age").textContent = age == null ? "Waiting for capture timestamps" : `Latest capture ${number(age)}s ago`;
     if (changed) {
       renderSession(); renderComposition(); renderMetrics(); renderTable();
       $("host-count").textContent = number(publication.snapshot.window_unique_client_mac_count);

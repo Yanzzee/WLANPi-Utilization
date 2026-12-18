@@ -172,20 +172,22 @@ Changing backend removes known incompatible source choices. For Core starts,
 the capture owner independently verifies authenticated Core layout/frequency
 metadata and actual tuning; the setup inventory is not proof of capture support.
 
-Overview places channel composition above **Metrics**. The strongest estimated
-radio shows AP Name and AP Vendor on separate lines. Its table lists grouped
-BSSIDs, their RSSI and advertised station counts, and a QBSS-source mark.
-The adjacent selected-BSSID section identifies the QBSS source, station maximum,
-retry maximum and strongest beacon-loss-eligible BSSID independently. It follows
-the [TUI identity rules](screens.md#web-organization): these sources need not
-belong to one radio. Station maximum uses the analyzer's QBSS/observed source
-and count, rather than borrowing the QBSS reporting identity.
+Overview places **Channel composition** beside **Metrics** on wide screens and
+stacks them on narrower screens. The strongest estimated radio shows AP Name
+and AP Vendor on separate lines. Its table lists grouped BSSIDs, their RSSI and
+advertised station counts, and a QBSS-source mark.
+
+Metric cards show their reporting identity where applicable. QBSS utilization
+and admission capacity use the QBSS source. The station sum card identifies the
+station maximum. Retries show the highest per-BSSID retry percentage in the
+displayed sample, or the strongest beacon BSSID when there were no per-BSSID
+retries. Beacon Loss shows the strongest eligible BSSID for reference and sums
+across the eligible BSSIDs. Observed active stations counts across the channel.
 
 ![Utilization web capture session, channel composition and automatically selected BSSIDs](images/web-session-composition.png)
 
-The current cards show AP QBSS utilization, QBSS station count sum, and retries
-in the first desktop row, followed by admission capacity, observed active
-stations, and beacon loss. The duplicated
+The metric cards pair QBSS utilization with admission capacity, QBSS station
+count sum with observed active stations, and retries with beacon loss. The duplicated
 one-second BSSID card is removed; rolling composition counts and the completed
 second BSSID graph retain their distinct scopes. Local survey reporting and
 its web start option are hidden pending adapter validation. The existing engine,
@@ -218,13 +220,15 @@ All HTTP threads share a one-second read cache. Tabs, graph selection, sorting,
 reloads, disconnects, and extra browsers never start capture or reset history.
 A failed read keeps the last values visible, marks the connection disconnected,
 disables controls, and retries with bounded backoff. In **Capture session**,
-**Received** shows when the browser last received status. **Last completed
-sample** identifies the capture second used by the metric cards. Both use the
-browser's local timezone. **Latest capture** shows the age of the most recent
-decoded frame against the server clock.
+**Received** shows when the browser last received status. **Displayed sample**
+identifies the completed capture second used by the metric cards. Both use the
+browser's local timezone.
 
 Capture quality shows the owner's decoded-frame, bad-FCS and rejected-row
-counts. Known corrupt frames cannot create
+counts. A rejected row is a TShark output record that produced no usable 802.11
+frame. Missing or invalid required fields, such as a timestamp or frame type,
+can cause a rejection. Bad FCS has its own counter. Packets that never reached
+TShark are outside the rejected-row count. Known corrupt frames cannot create
 clients/BSSIDs or retry samples. A late stream does not by itself establish a
 performance bottleneck; see [busy-channel validation](busy-channel-validation.md)
 for interpretation, exact synthetic regressions, and a repeatable Pi test.

@@ -159,10 +159,11 @@ def test_page_bootstraps_the_running_publication_and_preserves_data_without_a_co
     assert data["publication"]["phase"] == "running"
     assert data["publication"]["snapshot"]["current"]["retry_percent"] == .25
     assert not service.controls
-    assert page.index('id="composition-title"') < page.index('<h2>Metrics</h2>')
+    assert page.index('id="composition-title"') < page.index('id="composition-counts"') < page.index('id="metrics-title"')
     session = page.split('aria-label="Capture session">', 1)[1].split('</section>', 1)[0]
     assert session.index('id="session-detail"') < session.index('id="capture-health"')
-    assert re.search(r'id="capture-health".*?<p class="capture-times"><span id="updated".*?id="sample-time".*?id="capture-age"', session, re.S)
+    assert re.search(r'id="capture-health".*?<p class="capture-times"><span id="updated".*?id="sample-time"', session, re.S)
+    assert 'id="capture-age"' not in session
     assert 'data-sort="latest_ap_name"' in page
     assert 'id="session-toggle"' in page and "Stop capture" not in page
     assert 'id="stop"' not in page and 'id="new-session"' not in page

@@ -306,7 +306,7 @@ a{
 }
 .metric-grid{
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:12px
 }
 .metric-card{
@@ -334,13 +334,14 @@ a{
 .metric-value.unavailable{
   color:var(--muted)
 }
-.metric-detail{
+.metric-detail,.metric-source{
   font-size:10px;
   color:var(--muted);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
+  overflow-wrap:anywhere;
   line-height:1.5
+}
+.metric-source{
+  margin-top:5px
 }
 .accent-teal{
   --card-color:var(--teal)
@@ -354,8 +355,10 @@ a{
 .accent-orange{
   --card-color:var(--orange)
 }
-.composition{
-  margin:0 0 28px;
+.channel-overview{
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:24px;
   background:var(--surface-raised);
   border:1px solid var(--line-strong);
   border-radius:9px;
@@ -366,39 +369,20 @@ a{
   margin-top:7px;
   overflow-wrap:anywhere
 }
-.composition > div{
+.channel-overview > section,.radio-details{
   min-width:0;
 }
 .composition-counts{
   display:flex;
-  gap:28px;
-  flex-shrink:0
+  flex-wrap:wrap;
+  gap:8px 24px;
+  margin-bottom:18px
 }
-.composition-layout{
-  display:grid;
-  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
-  gap:24px
-}
-.radio-details,.selection-details{
-  min-width:0
-}
-.radio-details h3,.selection-details h3{
+.radio-details h3{
   font-size:13px
 }
 .radio-details .table-wrap{
   margin-top:12px
-}
-.selected-bssid p{
-  font-size:11px;
-  line-height:1.6;
-  overflow-wrap:anywhere
-}
-.selected-bssid{
-  padding:10px 0;
-  border-bottom:1px solid var(--line)
-}
-.selected-bssid strong{
-  font-size:11px
 }
 .qbss-source{
   background:var(--mint)
@@ -815,7 +799,7 @@ summary{
   }
 }
 @media(max-width:1050px){
-  .composition-layout{
+  .channel-overview{
     grid-template-columns:1fr
   }
   .session-bar{
@@ -906,7 +890,6 @@ summary{
     text-align:right
   }
   .metric-grid{
-    grid-template-columns:repeat(2,minmax(0,1fr));
     gap:9px
   }
   .metric-card{
@@ -920,17 +903,12 @@ summary{
   .metric-label{
     font-size:10px
   }
-  .metric-detail{
+  .metric-detail,.metric-source{
     font-size:9px
   }
-  .composition{
+  .channel-overview{
     padding:15px;
-    margin-bottom:24px;
-  }
-  .composition > .section-heading{
-    flex-direction:column;
-    gap:14px;
-    align-items:stretch
+    gap:18px
   }
   .composition-counts{
     justify-content:space-between;
@@ -1016,6 +994,11 @@ summary{
   }
   .method-note{
     font-size:10px
+  }
+}
+@media(max-width:420px){
+  .metric-grid{
+    grid-template-columns:1fr
   }
 }
 @media(prefers-reduced-motion:reduce){
