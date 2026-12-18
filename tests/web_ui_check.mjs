@@ -33,6 +33,7 @@ export async function checkWebUi({html, source, status}) {
         this.attributes = {}; this.classList = {toggle() {}};
       }
       append(...nodes) {this.children.push(...nodes); for (const child of nodes) if (child.id) elements.set(child.id, child);}
+      get childElementCount() {return this.children.length;}
       replaceChildren(...nodes) {this.children = []; this.append(...nodes);}
       setAttribute(key, val) {this.attributes[key] = val;}
       removeAttribute(key) {delete this.attributes[key];}
@@ -111,7 +112,7 @@ export async function checkWebUi({html, source, status}) {
     // Embedded state must render before the first asynchronous status response.
     assert.equal(elements.get("phase").textContent, "Running");
     assert.equal(elements.get("updated").textContent, "Received 19:04:05");
-    assert.equal(elements.get("sample-time").textContent, `Displayed sample · ${new Date(sampleSecond * 1000).toLocaleTimeString("en-US", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC"})}`);
+    assert.equal(elements.get("sample-time").textContent, `Displayed ${new Date(sampleSecond * 1000).toLocaleTimeString("en-US", {hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC"})}`);
     assert.equal(elements.has("capture-age"), false);
     assert.doesNotMatch(elements.get("capture-health").textContent, /Latest capture/);
     assert.match(elements.get("session-detail").textContent, /Session already running/);
@@ -121,19 +122,34 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("session-toggle").textContent, "Stop session");
     assert.equal(elements.get("session-toggle").className, "button danger");
     assert.equal(elements.get("logging-toggle").textContent, "Stop logging");
+    assert.equal(elements.get("logging-toggle").className, "button danger");
+    assert.equal(elements.has("logging-state"), false);
     assert.equal(elements.has("stop"), false);
     assert.equal(elements.has("new-session"), false);
     assert.equal(elements.get("graphs").children.length, 6);
-    const retryGraph = () => elements.get("graphs").children.find(card => card.dataset.graph === "retry");
-    const retryFooter = () => retryGraph().children.find(child => child.className === "graph-identity").textContent;
+    const graph = id => elements.get("graphs").children.find(card => card.dataset.graph === id);
+    const footer = id => graph(id).children.find(child => child.className === "graph-identity");
+    const retryFooter = () => footer("retry").children[0].textContent;
     const retryView = () => value.screens.find(screen => screen.screen_id === "retry");
     const peak = Math.max(...value.publication.snapshot.history
       .filter(row => row.sample_available && row.retry_percent != null)
       .map(row => row.retry_percent));
     assert.equal(retryView().history_maximum, peak);
-    assert.equal(retryGraph().children[0].children[1].textContent, "<1%");
-    assert.ok(retryFooter().startsWith(`Retry maximum (120s): ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`));
-    assert.ok(retryFooter().includes(retry.bssid));
+    assert.equal(graph("retry").children[0].children[1].textContent, "<1%");
+    assert.equal(retryFooter(), `Window maximum: ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`);
+    assert.match(footer("retry").children[1].textContent, /^Displayed sample · /);
+    assert.ok(footer("retry").children[1].textContent.includes(retry.bssid));
+    assert.equal(text(footer("beacons")), `BSSID count: ${value.publication.snapshot.beacons.bssids.length}`);
+    assert.ok(text(footer("cu")).includes(qbss.bssid));
+    assert.ok(text(footer("admission_capacity")).includes(qbss.bssid));
+    assert.doesNotMatch(text(footer("cu")) + text(footer("admission_capacity")), /QBSS source/);
+    assert.match(footer("total_station_count").children[0].textContent, /^Station maximum: \d+$/);
+    assert.ok(footer("total_station_count").children[1].textContent.includes(station.bssid));
+    assert.match(graph("total_station_count").children[0].children[1].textContent, /^\d+$/);
+    assert.equal(graph("bssid_history").children[0].children[0].textContent, "BSSIDs detected");
+    assert.match(graph("bssid_history").children[0].children[1].textContent, /^\d+$/);
+    assert.equal(footer("bssid_history"), undefined);
+    assert.doesNotMatch(html, /<h[23]>(Log files|Beacon pcapng export)<\/h[23]>/);
     assert.equal(elements.has("local-cu-value"), false);
     assert.equal(elements.has("bssids-value"), false);
     assert.match(text(elements.get("graphs")), /Observed active stations/);
@@ -162,7 +178,7 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.has("admission-source"), false);
     assert.ok(elements.get("stations-source").textContent.includes(station.bssid));
     assert.match(elements.get("stations-detail").textContent, /Advertised QBSS/);
-    assert.equal(elements.get("retries-source").textContent, "Highest - Alpha · Faculty · 02:00:00:00:00:11 · -43 dBm");
+    assert.equal(elements.get("retries-source").textContent, "Highest - 100% · Alpha · Faculty · 02:00:00:00:00:11 · -43 dBm");
     assert.equal(elements.has("loss-source"), false);
     assert.match(elements.get("clients-detail").textContent, /^\d+ distinct MACs in the rolling window$/);
     await settle();
@@ -285,16 +301,22 @@ export async function checkWebUi({html, source, status}) {
     const retryState = value.publication.snapshot.retry_bssids.find(row => row.bssid === retry.bssid);
     retryState.window_retry_percent = 0;
     value.publication.revision++; await poll();
-    assert.equal(elements.get("retries-source").hidden, true);
+    assert.equal(elements.get("retries-source").textContent, "Highest - —");
+    const current = value.publication.snapshot.current;
+    const liveRetry = current.retry_percent;
+    current.retry_percent = 0;
+    value.publication.revision++; await poll();
+    assert.equal(elements.get("retries-source").textContent, "Highest - 0%");
+    current.retry_percent = liveRetry;
     retryState.window_retry_percent = 100;
     value.publication.revision++; await poll();
     assert.equal(elements.get("retries-source").hidden, false);
     retryView().history_maximum = 0;
     value.publication.revision++; await poll();
-    assert.ok(retryFooter().startsWith("Retry maximum (120s): 0%"));
+    assert.equal(retryFooter(), "Window maximum: 0%");
     retryView().history_maximum = null;
     value.publication.revision++; await poll();
-    assert.ok(retryFooter().startsWith("Retry maximum (120s): —"));
+    assert.equal(retryFooter(), "Window maximum: —");
     tabs.find(button => button.dataset.tab === "hosts").events.click();
     value.publication.snapshot.hosts[0].tx_retry_percent = .25;
     value.publication.snapshot.host_details_limited = true;
@@ -343,6 +365,7 @@ export async function checkWebUi({html, source, status}) {
     await poll();
     assert.equal(elements.get("logging-toggle").disabled, false);
     assert.equal(elements.get("logging-toggle").textContent, "Start logging");
+    assert.equal(elements.get("logging-toggle").className, "button secondary");
     await elements.get("logging-toggle").events.click(); await settle();
     assert.equal(JSON.parse(calls.filter(call => call.url.endsWith("logging")).at(-1).options.body).enabled, true);
     value.publication.logging.active = true; value.publication.revision++;
@@ -358,10 +381,13 @@ export async function checkWebUi({html, source, status}) {
     const beforeExport = value.publication.session_id;
     await elements.get("export-toggle").events.click(); await settle();
     assert.equal(elements.get("export-toggle").textContent, "Stop beacon export");
+    assert.equal(elements.get("export-toggle").className, "button danger");
     assert.match(elements.get("export-status").textContent, /Export active/);
+    assert.match(elements.get("export-detail").textContent, /beacons in closed files/);
     assert.equal(value.publication.session_id, beforeExport);
     await elements.get("export-toggle").events.click(); await settle();
     assert.equal(elements.get("export-toggle").textContent, "Start beacon export");
+    assert.equal(elements.get("export-toggle").className, "button secondary");
     assert.match(elements.get("export-status").textContent, /^Export off/);
     value.logging_available = false; await poll();
     assert.equal(elements.get("logging-toggle").disabled, true);

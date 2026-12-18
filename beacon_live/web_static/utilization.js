@@ -37,11 +37,7 @@
   };
   function activeSession(value) {return ["starting", "running", "stopping"].includes(value.phase);}
   function stationSource() {return publication.snapshot.top_station_source === "mac" ? "Observed active stations · 120s" : "Advertised QBSS";}
-  function sourceLabel(key) {
-    if (["cu", "admission_capacity"].includes(key)) return "QBSS source";
-    if (key === "total_station_count") return `Station maximum: ${number(publication.snapshot.top_station_count)} · ${stationSource()}`;
-    return "Strongest eligible BSSID";
-  }
+  function stationMaximum() {return `Station maximum: ${number(publication.snapshot.top_station_count)}`;}
 
   function requireLogin() {
     loginRequired = true; $("login-required").hidden = false; connection(false);
@@ -93,8 +89,10 @@
     $("logging-toggle").disabled = !online || busy || !active || !loggingAvailable || stopping;
     $("logging-toggle").title = loggingAvailable ? "Toggle log files while capture continues" : "This session has no logging formats configured";
     $("logging-toggle").textContent = publication?.logging.active ? "Stop logging" : "Start logging";
+    $("logging-toggle").className = `button ${publication?.logging.active ? "danger" : "secondary"}`;
     $("export-toggle").disabled = !online || busy || !active || !exportAvailable || stopping;
     $("export-toggle").textContent = publication?.beacon_export?.requested ? "Stop beacon export" : "Start beacon export";
+    $("export-toggle").className = `button ${publication?.beacon_export?.active ? "danger" : "secondary"}`;
     $("export-toggle").title = exportAvailable ? "Toggle beacon pcapng export while analysis continues" : "Start a new session to enable the full-packet export source";
     $("start-submit").disabled = !online || busy || active;
     $("refresh-files").disabled = !online || busy;
@@ -135,7 +133,10 @@
     $(`${id}-value`).classList.toggle("unavailable", value === "—");
     $(`${id}-detail`).textContent = detail;
     $(`${id}-detail`).title = detail;
-    if (source !== undefined) message(`${id}-source`, source);
+    if (source !== undefined) {
+      message(`${id}-source`, source);
+      $(`${id}-source`).title = source || "";
+    }
   }
 
   function renderMetrics() {
@@ -147,14 +148,17 @@
     const retry = identity("retry");
     const retryRate = snapshot.retry_bssids.find(row => row.bssid === retry?.bssid)?.window_retry_percent;
     const highestRetry = retry?.bssid && retryRate > 0 && value("retry_frame_count") > 0;
+    const highestRetryText = highestRetry
+      ? `${percent(retryRate, true)} · ${reporting(retry)}`
+      : percent(value("retry_percent") === 0 ? 0 : null);
     metric("ap-cu", percent(value("selected_qbss_cu_percent")), reporting(qbss));
-    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", highestRetry ? `Highest - ${reporting(retry)}` : null);
+    metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", `Highest - ${highestRetryText}`);
     metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), reporting(qbss));
-    metric("stations", number(value("qbss_station_count_sum")), station?.bssid ? sourceLabel("total_station_count") : "Advertised QBSS counts", station?.bssid ? reporting(station) : null);
+    metric("stations", number(value("qbss_station_count_sum")), station?.bssid ? `${stationMaximum()} · ${stationSource()}` : "Advertised QBSS counts", station?.bssid ? reporting(station) : null);
     metric("clients", number(value("unique_client_mac_count")), `${number(available ? snapshot.window_unique_client_mac_count : null)} distinct MACs in the rolling window`);
     metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception");
     const collecting = publication.collecting && ["starting", "running"].includes(publication.phase);
-    $("sample-time").textContent = available ? `Displayed sample · ${timeLabel(c.second)}${collecting ? " · Collecting" : ""}` : collecting ? "Collecting the first complete sample" : "No completed sample available";
+    $("sample-time").textContent = available ? `Displayed ${timeLabel(c.second)}${collecting ? " · Collecting" : ""}` : collecting ? "Collecting the first complete sample" : "No completed sample available";
     $("window-label").textContent = number(snapshot.window_seconds);
     $("bssid-count").textContent = number(snapshot.bssids.length);
   }
@@ -184,7 +188,7 @@
     {id: "retry", title: "Retry percentage", series: [["Retries / eligible frames", "purple", "retry"]]},
     {id: "beacons", title: "Beacon loss", series: [["Above −75 dBm", "orange", "beacons"]]},
     {id: "admission_capacity", title: "Admission capacity", series: [["Selected AP", "blue", "admission_capacity"]]},
-    {id: "bssid_history", title: "BSSIDs heard", series: [["Per completed second", "teal", "unique_bssid_count"]]},
+    {id: "bssid_history", title: "BSSIDs detected", series: [["Per completed second", "teal", "unique_bssid_count"]]},
   ];
 
   function graphSeries(key) {
@@ -207,7 +211,7 @@
     const card = node("article", `graph-card${definition.id === chosenGraph ? " mobile-selected" : ""}`); card.dataset.graph = definition.id;
     const top = node("div", "graph-top"); top.append(node("h3", "", definition.title));
     const last = datasets[0].find(point => point.second === snapshot.current.second)?.value ?? null;
-    top.append(node("span", "graph-summary", counts ? `${number(last)} in the last sample` : percent(last, definition.id === "retry")));
+    top.append(node("span", "graph-summary", counts ? number(last) : percent(last, definition.id === "retry")));
     card.append(top);
     const legend = node("div", "graph-legend");
     for (const [label, color] of definition.series) {const item = node("span", "legend-item"); item.append(node("span", `swatch ${color}`), document.createTextNode(label)); legend.append(item);}
@@ -233,11 +237,17 @@
     });
     card.append(chart);
     const view = screens.get(definition.id), identity = view?.identity;
-    const captionText = definition.id === "retry"
-      ? `Retry maximum (${snapshot.window_seconds}s): ${percent(view?.history_maximum, true)} · Retry BSSID: ${reporting(identity)}`
-      : identity ? `${sourceLabel(definition.id)} · ${reporting(identity)}` : "Counts from the shared completed statistics";
-    const caption = node("p", "graph-identity", captionText); caption.title = caption.textContent;
-    card.append(caption);
+    const caption = node("div", "graph-identity");
+    if (definition.id === "retry") {
+      caption.append(node("p", "", `Window maximum: ${percent(view?.history_maximum, true)}`));
+      if (identity?.bssid) caption.append(node("p", "", `Displayed sample · ${reporting(identity)}`));
+    } else if (definition.id === "beacons") {
+      caption.append(node("p", "", `BSSID count: ${number(snapshot.beacons.bssids.length)}`));
+    } else if (identity) {
+      if (definition.id === "total_station_count") caption.append(node("p", "", stationMaximum()));
+      caption.append(node("p", "", reporting(identity)));
+    }
+    if (caption.childElementCount) card.append(caption);
     return card;
   }
 
@@ -311,15 +321,14 @@
     const sessionLabel = activePhases.has(phase) ? publication.session_id === attachedSession ? " · Session already running" : "" : " · Retained final history";
     $("session-detail").textContent = cfg ? `${cfg.capture_backend === "core" ? "Core" : "Direct"} capture · ${iface}${netns ? ` · Namespace ${netns}` : ""} · ${centerLabel ? `Center ${centerLabel} MHz${actual ? publication.capture_definition_verified ? "" : " (unverified)" : " requested"}` : "Center frequency pending"}${sessionLabel}` : "Start a session to collect live channel metrics.";
     $("session-id").textContent = publication.session_id ? `Session ${publication.session_id}` : "No capture session";
-    $("logging-state").textContent = publication.logging.active ? "● Logging active" : "Logging off";
-    $("logging-state").classList.toggle("active", publication.logging.active);
     $("log-heading").textContent = publication.logging.active ? "Logging is active" : "Logging is off";
     $("log-detail").textContent = publication.logging.message || "CSV statistics and beacon JSONL use the same capture session.";
     $("active-files").replaceChildren(...publication.logging.paths.map(path => node("li", "", `${path.split("/").pop()}${publication.logging.active ? " · Writing" : " · Closed"}`)));
     const exported = publication.beacon_export;
     const rotation = exportLimits?.rotation_seconds === 3600 ? "1 hour" : `${number(exportLimits?.rotation_seconds)} seconds`;
     $("export-policy").textContent = exportLimits ? `Original beacon packets from the shared capture. Rotation: ${rotation} or ${number(exportLimits.segment_bytes / 1048576)} MiB. Retention: ${exportLimits.retained_files ? `${number(exportLimits.retained_files)} files` : "no file-count limit"} / ${exportLimits.retained_bytes ? `${number(exportLimits.retained_bytes / 1048576)} MiB` : "no total-size limit"}. Free-space reserve: ${number(exportLimits.min_free_bytes / 1048576)} MiB. Closed files appear below.` : "Original beacon packets from the shared capture. Closed files appear below.";
-    $("export-status").textContent = exported ? `${exported.active ? "Export active" : exported.requested ? "Export requested / stopped" : "Export off"} · ${number(exported.exported_beacons)} beacons in closed files · ${number(exported.active_beacons)} in current file · ${number(exported.skipped_beacons)} skipped · ${number(exported.queued_bytes)} bytes queued${exported.path ? ` · ${exported.path.split("/").pop()}` : ""}${exported.incomplete ? " · Incomplete output" : ""}${exported.error ? ` · ${exported.error}` : ""}` : "Beacon export unavailable";
+    $("export-status").textContent = !exported ? "Export unavailable" : exported.active ? "Export active" : exported.requested ? "Export requested / stopped" : "Export off";
+    message("export-detail", exported ? `${number(exported.exported_beacons)} beacons in closed files · ${number(exported.active_beacons)} in current file · ${number(exported.skipped_beacons)} skipped · ${number(exported.queued_bytes)} bytes queued${exported.path ? ` · ${exported.path.split("/").pop()}` : ""}${exported.incomplete ? " · Incomplete output" : ""}${exported.error ? ` · ${exported.error}` : ""}` : null);
     message("notice", [...new Set([publication.error, publication.notice, publication.logging.message, exported?.error].filter(Boolean))].join(" · "));
     setControls();
   }

@@ -169,11 +169,6 @@ a{
   font-size:11px;
   line-height:1.65
 }
-.capture-times{
-  display:flex;
-  flex-wrap:wrap;
-  gap:0 16px
-}
 .eyebrow{
   font-size:10px;
   text-transform:uppercase;
@@ -235,14 +230,6 @@ a{
 .small{
   min-height:32px;
   padding:6px 10px
-}
-.logging-state{
-  font-size:11px;
-  color:var(--muted);
-  margin-right:4px
-}
-.logging-state.active{
-  color:var(--teal)
 }
 .notice{
   padding:12px 16px;
@@ -342,6 +329,11 @@ a{
 }
 .metric-source{
   margin-top:5px
+}
+#retries-source{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
 }
 .accent-teal{
   --card-color:var(--teal)
@@ -608,6 +600,11 @@ tbody tr:last-child td{
   color:var(--muted);
   align-self:center
 }
+.file-actions{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:14px
+}
 .file-list{
   margin-top:18px;
   display:grid;
@@ -860,10 +857,6 @@ summary{
   }
   .actions .button{
     padding:9px 11px
-  }
-  .logging-state{
-    width:100%;
-    margin-bottom:2px
   }
   .navigation{
     gap:0;

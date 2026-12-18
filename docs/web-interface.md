@@ -178,8 +178,9 @@ and AP Vendor on separate lines. Its table lists grouped BSSIDs, their RSSI and
 advertised station counts, and a QBSS-source mark.
 
 QBSS utilization and admission capacity show the reporting AP. The station sum
-card identifies the station maximum. The Retries card shows the BSSID with the
-highest retry percentage when it recorded retries in the displayed sample.
+card identifies the station maximum. The Retries card keeps its **Highest**
+line visible and adds the BSSID details when that BSSID recorded retries in
+the displayed sample.
 Beacon Loss sums across eligible BSSIDs. Observed active stations counts across
 the channel.
 
@@ -208,7 +209,8 @@ Null fields display an em dash; real zeros remain zero. Unavailable graph
 samples break the line. Nonzero retries below 1% display as `<1%`. The retry
 graph shows the latest completed channel percentage at the top and the
 maximum completed channel percentage over 120 seconds in the footer. The
-selected BSSIDs section shows the latest percentage for the retry BSSID.
+separate BSSID line describes the displayed sample. The Beacon loss graph
+shows the count of eligible BSSIDs for that sample.
 Capture width,
 collecting state, partial-coverage notices, errors, and logging/disk warnings
 come from the owner publication. The browser does not close analyzer buckets
@@ -219,7 +221,7 @@ All HTTP threads share a one-second read cache. Tabs, graph selection, sorting,
 reloads, disconnects, and extra browsers never start capture or reset history.
 A failed read keeps the last values visible, marks the connection disconnected,
 disables controls, and retries with bounded backoff. In **Capture session**,
-**Received** shows when the browser last received status. **Displayed sample**
+**Received** shows when the browser last received status. **Displayed**
 identifies the completed capture second used by the metric cards. Both use the
 browser's local timezone.
 
