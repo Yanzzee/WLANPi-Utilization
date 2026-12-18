@@ -136,9 +136,8 @@ export async function checkWebUi({html, source, status}) {
       .map(row => row.retry_percent));
     assert.equal(retryView().history_maximum, peak);
     assert.equal(graph("retry").children[0].children[1].textContent, "<1%");
-    assert.equal(retryFooter(), `Window maximum: ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`);
-    assert.match(footer("retry").children[1].textContent, /^Displayed sample · /);
-    assert.ok(footer("retry").children[1].textContent.includes(retry.bssid));
+    assert.equal(retryFooter(), `Maximum: ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`);
+    assert.equal(footer("retry").children.length, 1);
     assert.equal(text(footer("beacons")), `BSSID count: ${value.publication.snapshot.beacons.bssids.length}`);
     assert.ok(text(footer("cu")).includes(qbss.bssid));
     assert.ok(text(footer("admission_capacity")).includes(qbss.bssid));
@@ -149,6 +148,9 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(graph("bssid_history").children[0].children[0].textContent, "BSSIDs detected");
     assert.match(graph("bssid_history").children[0].children[1].textContent, /^\d+$/);
     assert.equal(footer("bssid_history"), undefined);
+    const bssidAxisTop = () => graph("bssid_history").children.find(child => child.attributes.role === "img")
+      .children.filter(child => child.attributes["text-anchor"] === "end").at(-2).textContent;
+    assert.equal(bssidAxisTop(), "10");
     assert.doesNotMatch(html, /<h[23]>(Log files|Beacon pcapng export)<\/h[23]>/);
     assert.equal(elements.has("local-cu-value"), false);
     assert.equal(elements.has("bssids-value"), false);
@@ -313,10 +315,18 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("retries-source").hidden, false);
     retryView().history_maximum = 0;
     value.publication.revision++; await poll();
-    assert.equal(retryFooter(), "Window maximum: 0%");
+    assert.equal(retryFooter(), "Maximum: 0%");
     retryView().history_maximum = null;
     value.publication.revision++; await poll();
-    assert.equal(retryFooter(), "Window maximum: —");
+    assert.equal(retryFooter(), "Maximum: —");
+    const olderBssidSample = value.publication.snapshot.history.find(row => row.sample_available && row.second !== sampleSecond);
+    const previousBssidCount = olderBssidSample.unique_bssid_count;
+    olderBssidSample.unique_bssid_count = 15;
+    value.publication.revision++; await poll();
+    assert.equal(bssidAxisTop(), "15");
+    olderBssidSample.unique_bssid_count = previousBssidCount;
+    value.publication.revision++; await poll();
+    assert.equal(bssidAxisTop(), "10");
     tabs.find(button => button.dataset.tab === "hosts").events.click();
     value.publication.snapshot.hosts[0].tx_retry_percent = .25;
     value.publication.snapshot.host_details_limited = true;

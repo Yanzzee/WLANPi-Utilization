@@ -205,7 +205,7 @@
     const oldest = newest - snapshot.window_seconds + 1;
     const datasets = definition.series.map(([, , key]) => graphSeries(key));
     const counts = ["total_station_count", "bssid_history"].includes(definition.id);
-    const max = counts ? Math.max(definition.id === "total_station_count" ? 64 : 4, ...datasets.flat().map(point => point.value ?? 0)) : 100;
+    const max = counts ? Math.max(definition.id === "total_station_count" ? 64 : 10, ...datasets.flat().map(point => point.value ?? 0)) : 100;
     const x = second => 38 + (second - oldest) / Math.max(1, snapshot.window_seconds - 1) * 518;
     const y = value => 153 - Math.min(max, Math.max(0, value)) / max * 128;
     const card = node("article", `graph-card${definition.id === chosenGraph ? " mobile-selected" : ""}`); card.dataset.graph = definition.id;
@@ -239,8 +239,7 @@
     const view = screens.get(definition.id), identity = view?.identity;
     const caption = node("div", "graph-identity");
     if (definition.id === "retry") {
-      caption.append(node("p", "", `Window maximum: ${percent(view?.history_maximum, true)}`));
-      if (identity?.bssid) caption.append(node("p", "", `Displayed sample · ${reporting(identity)}`));
+      caption.append(node("p", "", `Maximum: ${percent(view?.history_maximum, true)}`));
     } else if (definition.id === "beacons") {
       caption.append(node("p", "", `BSSID count: ${number(snapshot.beacons.bssids.length)}`));
     } else if (identity) {
