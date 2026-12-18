@@ -36,6 +36,13 @@ class GraphPoint:
 
 
 @dataclass(frozen=True)
+class HistoryStatistics:
+    minimum: Optional[float]
+    average: Optional[float]
+    maximum: Optional[float]
+
+
+@dataclass(frozen=True)
 class ScreenView:
     screen_id: str
     title: str
@@ -54,6 +61,7 @@ class ScreenView:
     summary_secondary_metric_token_start: Optional[int] = None
     summary_secondary_metric_token_count: int = 0
     history_maximum: Optional[float] = None
+    history_statistics: Optional[HistoryStatistics] = None
 
 
 class ScreenDefinition(Protocol):
@@ -69,16 +77,12 @@ class CuScreen:
 
     def render(self, snapshot: MetricsSnapshot) -> ScreenView:
         graph_points = _cu_graph_points(snapshot)
-        values = tuple(
-            point.display_value
-            for point in graph_points
-            if point.display_value is not None
-        )
+        history = _history_statistics(graph_points)
         current = snapshot.current.selected_qbss_cu_percent
         summary = (
             f"CU {_whole_percent(current)}% "
-            f"AVG {_whole_percent(_mean(values))}% "
-            f"MAX {_whole_percent(max(values) if values else None)}%"
+            f"AVG {_whole_percent(history.average)}% "
+            f"MAX {_whole_percent(history.maximum)}%"
         )
         return ScreenView(
             screen_id=self.screen_id,
@@ -89,6 +93,7 @@ class CuScreen:
             graph_points=graph_points,
             graph_maximum=255,
             identity=_selected_identity(snapshot),
+            history_statistics=history,
         )
 
 
@@ -98,11 +103,7 @@ class AdmissionCapacityScreen:
 
     def render(self, snapshot: MetricsSnapshot) -> ScreenView:
         graph_points = _admission_capacity_graph_points(snapshot)
-        values = tuple(
-            point.display_value
-            for point in graph_points
-            if point.display_value is not None
-        )
+        history = _history_statistics(graph_points)
         current = _admission_capacity_percent(
             snapshot.current.selected_qbss_admission_capacity
         )
@@ -112,13 +113,14 @@ class AdmissionCapacityScreen:
             metadata_tokens=("Admission",),
             summary=(
                 f"ADC {_whole_percent(current)}% "
-                f"AVG {_whole_percent(_mean(values))}% "
-                f"MIN {_whole_percent(min(values) if values else None)}%"
+                f"AVG {_whole_percent(history.average)}% "
+                f"MIN {_whole_percent(history.minimum)}%"
             ),
             graph_label="Selected ADC",
             graph_points=graph_points,
             graph_maximum=100,
             identity=_selected_identity(snapshot),
+            history_statistics=history,
         )
 
 
@@ -237,6 +239,7 @@ class TotalStationCountScreen:
             ),
             secondary_graph_label="Unique client MACs per second",
             secondary_graph_points=mac_graph_points,
+            history_statistics=_history_statistics(mac_graph_points),
             summary_secondary_metric_token_start=2,
             summary_secondary_metric_token_count=2,
         )
@@ -255,12 +258,7 @@ class RetryScreen:
             )
             for stats in snapshot.history
         )
-        values = tuple(
-            point.display_value
-            for point in graph_points
-            if point.display_value is not None
-        )
-        history_maximum = max(values, default=None)
+        history = _history_statistics(graph_points)
         top_retry_state = (
             snapshot.retry_state_for(snapshot.top_retry_bssid)
             if snapshot.top_retry_bssid is not None
@@ -273,13 +271,14 @@ class RetryScreen:
             metadata_tokens=("Retries",),
             summary=(
                 f"RET {_retry_percent(latest.retry_percent if latest else None)}% "
-                f"AVG {_retry_percent(_mean(values))}% "
-                f"MAX {_retry_percent(history_maximum)}%"
+                f"AVG {_retry_percent(history.average)}% "
+                f"MAX {_retry_percent(history.maximum)}%"
             ),
             graph_label="One-second retry percentage",
             graph_points=graph_points,
             graph_maximum=100,
-            history_maximum=history_maximum,
+            history_maximum=history.maximum,
+            history_statistics=history,
             identity=_identity_from_retry_state(
                 top_retry_state,
                 unavailable_text="<No Retry Data>",
@@ -295,16 +294,12 @@ class BeaconsScreen:
         graph_points = tuple(
             GraphPoint(
                 second=stats.second,
-                value=stats.beacon_loss_percent,
-                display_value=stats.beacon_loss_percent,
+                value=stats.beacon_loss_percent if stats.sample_available else None,
+                display_value=stats.beacon_loss_percent if stats.sample_available else None,
             )
             for stats in snapshot.history
         )
-        values = tuple(
-            point.display_value
-            for point in graph_points
-            if point.display_value is not None
-        )
+        history = _history_statistics(graph_points)
         beacons = snapshot.beacons
         latest = snapshot.current if snapshot.current.sample_available else None
         return ScreenView(
@@ -313,8 +308,8 @@ class BeaconsScreen:
             metadata_tokens=("Beacon Loss",),
             summary=(
                 f"BL {_whole_percent(latest.beacon_loss_percent if latest else None)}% "
-                f"AVG {_whole_percent(_mean(values))}% "
-                f"MAX {_whole_percent(max(values) if values else None)}%"
+                f"AVG {_whole_percent(history.average)}% "
+                f"MAX {_whole_percent(history.maximum)}%"
             ),
             graph_label=(
                 "Beacon loss above "
@@ -323,6 +318,7 @@ class BeaconsScreen:
             graph_points=graph_points,
             graph_maximum=100,
             metadata_metric_token_count=2,
+            history_statistics=history,
             identity=DisplayIdentity(
                 ssid=beacons.displayed_ssid,
                 bssid=beacons.displayed_bssid,
@@ -444,8 +440,13 @@ def _identity_from_retry_state(
     )
 
 
-def _mean(values: Sequence[float]) -> Optional[float]:
-    return sum(values) / len(values) if values else None
+def _history_statistics(points: Sequence[GraphPoint]) -> HistoryStatistics:
+    values = tuple(point.display_value for point in points if point.display_value is not None)
+    return HistoryStatistics(
+        minimum=min(values, default=None),
+        average=sum(values) / len(values) if values else None,
+        maximum=max(values, default=None),
+    )
 
 
 def _station_count(value: Optional[int]) -> str:

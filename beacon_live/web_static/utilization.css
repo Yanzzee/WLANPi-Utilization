@@ -408,7 +408,7 @@ a{
 }
 .graph-top{
   display:flex;
-  align-items:center;
+  align-items:flex-start;
   justify-content:space-between;
   gap:12px
 }
@@ -419,7 +419,8 @@ a{
   font-size:10px;
   color:var(--muted);
   font-variant-numeric:tabular-nums;
-  white-space:nowrap
+  white-space:nowrap;
+  text-align:right
 }
 .graph-legend{
   display:flex;
@@ -502,6 +503,9 @@ a{
   padding-top:10px;
   margin-top:4px;
   min-height:25px
+}
+.graph-identity p + .graph-statistics{
+  margin-top:4px
 }
 .method-note{
   color:var(--muted);

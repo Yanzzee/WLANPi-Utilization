@@ -129,29 +129,40 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.get("graphs").children.length, 6);
     const graph = id => elements.get("graphs").children.find(card => card.dataset.graph === id);
     const footer = id => graph(id).children.find(child => child.className === "graph-identity");
-    const retryFooter = () => footer("retry").children[0].textContent;
+    const statistics = id => footer(id).children.find(child => child.className === "graph-statistics").textContent;
     const retryView = () => value.screens.find(screen => screen.screen_id === "retry");
     const peak = Math.max(...value.publication.snapshot.history
       .filter(row => row.sample_available && row.retry_percent != null)
       .map(row => row.retry_percent));
     assert.equal(retryView().history_maximum, peak);
     assert.equal(graph("retry").children[0].children[1].textContent, "<1%");
-    assert.equal(retryFooter(), `Maximum: ${new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(peak)}%`);
+    const formatNumber = value => new Intl.NumberFormat(undefined, {maximumFractionDigits: 1}).format(value);
+    for (const [id, field] of [["cu", "selected_qbss_cu_percent"], ["retry", "retry_percent"],
+      ["admission_capacity", "selected_qbss_admission_capacity"], ["beacons", "beacon_loss_percent"],
+      ["total_station_count", "unique_client_mac_count"]]) {
+      const stationGraph = id === "total_station_count";
+      const samples = value.publication.snapshot.history.filter(row => row.sample_available && row[field] != null)
+        .map(row => id === "admission_capacity" ? row[field] * 100 / value.units.admission_capacity_max : row[field]);
+      const format = n => n == null ? "—" : stationGraph ? formatNumber(n) : id === "retry" && n > 0 && n < 1 ? "<1%" : `${formatNumber(n)}%`;
+      assert.equal(statistics(id), `${stationGraph ? "Active · " : ""}Minimum: ${format(samples.length ? Math.min(...samples) : null)} · Average: ${format(samples.length ? samples.reduce((sum, n) => sum + n, 0) / samples.length : null)} · Maximum: ${format(samples.length ? Math.max(...samples) : null)}`);
+    }
     assert.equal(footer("retry").children.length, 1);
-    assert.equal(text(footer("beacons")), `BSSID above -75 dBm count: ${value.publication.snapshot.beacons.bssids.length}`);
+    assert.equal(footer("beacons").children[0].textContent, `BSSID above -75 dBm count: ${value.publication.snapshot.beacons.bssids.length}`);
     assert.match(text(graph("cu").children[1]), /QBSS load/);
     assert.match(text(graph("admission_capacity").children[1]), /QBSS ADC/);
     assert.match(text(graph("beacons").children[1]), /Missing \/ expected/);
     assert.ok(text(footer("cu")).includes(qbss.bssid));
     assert.ok(text(footer("admission_capacity")).includes(qbss.bssid));
     assert.doesNotMatch(text(footer("cu")) + text(footer("admission_capacity")), /QBSS source/);
-    assert.equal(footer("total_station_count").children[0].textContent,
-      `Station maximum: ${value.publication.snapshot.top_station_count} · Active: ${value.publication.snapshot.current.unique_client_mac_count}`);
-    assert.ok(footer("total_station_count").children[1].textContent.includes(station.bssid));
-    assert.match(graph("total_station_count").children[0].children[1].textContent, /^\d+$/);
+    assert.equal(footer("total_station_count").children.length, 1);
+    assert.deepEqual(graph("total_station_count").children[0].children[1].children.map(line => line.textContent), [
+      `QBSS: ${formatNumber(value.publication.snapshot.current.qbss_station_count_sum)}`,
+      `Active: ${formatNumber(value.publication.snapshot.current.unique_client_mac_count)}`,
+    ]);
     assert.equal(graph("bssid_history").children[0].children[0].textContent, "BSSIDs detected");
     assert.match(graph("bssid_history").children[0].children[1].textContent, /^\d+$/);
-    assert.equal(footer("bssid_history"), undefined);
+    assert.equal(text(footer("bssid_history")), "BSSIDs detected at any RSSI");
+    assert.match(text(graph("bssid_history").children[1]), /Total BSSIDs/);
     const bssidAxisLabels = () => graph("bssid_history").children.find(child => child.attributes.role === "img")
       .children.filter(child => child.attributes["text-anchor"] === "end").slice(0, -1).map(child => child.textContent);
     assert.deepEqual(bssidAxisLabels(), ["0", "3", "6", "9", "12"]);
@@ -183,7 +194,7 @@ export async function checkWebUi({html, source, status}) {
     assert.equal(elements.has("ap-cu-source"), false);
     assert.equal(elements.has("admission-source"), false);
     assert.ok(elements.get("stations-source").textContent.includes(station.bssid));
-    assert.match(elements.get("stations-detail").textContent, /Advertised QBSS/);
+    assert.equal(elements.get("stations-detail").textContent, `BSSID maximum: ${formatNumber(value.publication.snapshot.top_station_count)}`);
     assert.equal(elements.get("retries-source").textContent, "Highest - 100% · Alpha · Faculty · 02:00:00:00:00:11 · -43 dBm");
     assert.equal(elements.has("loss-source"), false);
     assert.match(elements.get("clients-detail").textContent, /^\d+ distinct MACs in the rolling window$/);
@@ -317,12 +328,12 @@ export async function checkWebUi({html, source, status}) {
     retryState.window_retry_percent = 100;
     value.publication.revision++; await poll();
     assert.equal(elements.get("retries-source").hidden, false);
-    retryView().history_maximum = 0;
+    retryView().history_statistics = {minimum: 0, average: 0, maximum: 0};
     value.publication.revision++; await poll();
-    assert.equal(retryFooter(), "Maximum: 0%");
-    retryView().history_maximum = null;
+    assert.equal(statistics("retry"), "Minimum: 0% · Average: 0% · Maximum: 0%");
+    retryView().history_statistics = {minimum: null, average: null, maximum: null};
     value.publication.revision++; await poll();
-    assert.equal(retryFooter(), "Maximum: —");
+    assert.equal(statistics("retry"), "Minimum: — · Average: — · Maximum: —");
     const olderBssidSample = value.publication.snapshot.history.find(row => row.sample_available && row.second !== sampleSecond);
     const previousBssidCount = olderBssidSample.unique_bssid_count;
     olderBssidSample.unique_bssid_count = 15;

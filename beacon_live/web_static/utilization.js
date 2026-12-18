@@ -36,8 +36,6 @@
     return `${state?.latest_ap_name ? `${state.latest_ap_name} · ` : ""}${identity.ssid || "<Hidden SSID>"} · ${identity.bssid} · ${signal}`;
   };
   function activeSession(value) {return ["starting", "running", "stopping"].includes(value.phase);}
-  function stationSource() {return publication.snapshot.top_station_source === "mac" ? "Observed active stations · 120s" : "Advertised QBSS";}
-  function stationMaximum() {return `Station maximum: ${number(publication.snapshot.top_station_count)}`;}
 
   function requireLogin() {
     loginRequired = true; $("login-required").hidden = false; connection(false);
@@ -154,7 +152,7 @@
     metric("ap-cu", percent(value("selected_qbss_cu_percent")), reporting(qbss));
     metric("retries", percent(value("retry_percent"), true), available ? `${number(c.retry_frame_count)} retries / ${number(c.retry_eligible_frame_count)} eligible frames` : "Eligible unicast frames only", `Highest - ${highestRetryText}`);
     metric("admission", percent(available && c.selected_qbss_admission_capacity != null ? c.selected_qbss_admission_capacity / admissionMaximum * 100 : null), reporting(qbss));
-    metric("stations", number(value("qbss_station_count_sum")), station?.bssid ? `${stationMaximum()} · ${stationSource()}` : "Advertised QBSS counts", station?.bssid ? reporting(station) : null);
+    metric("stations", number(value("qbss_station_count_sum")), `BSSID maximum: ${number(available ? snapshot.top_station_count : null)}`, station?.bssid ? reporting(station) : null);
     metric("clients", number(value("unique_client_mac_count")), `${number(available ? snapshot.window_unique_client_mac_count : null)} distinct MACs in the rolling window`);
     metric("loss", percent(value("beacon_loss_percent")), available ? `${number(c.beacon_received_count)} received / ${number(c.beacon_expected_count)} expected · above −75 dBm` : "RSSI-qualified beacon reception");
     const collecting = publication.collecting && ["starting", "running"].includes(publication.phase);
@@ -188,7 +186,7 @@
     {id: "retry", title: "Retry percentage", series: [["Retries / eligible frames", "purple", "retry"]]},
     {id: "beacons", title: "Beacon loss", series: [["Missing / expected", "orange", "beacons"]]},
     {id: "admission_capacity", title: "Admission capacity", series: [["QBSS ADC", "blue", "admission_capacity"]]},
-    {id: "bssid_history", title: "BSSIDs detected", series: [["Per completed second", "teal", "unique_bssid_count"]]},
+    {id: "bssid_history", title: "BSSIDs detected", series: [["Total BSSIDs", "teal", "unique_bssid_count"]]},
   ];
 
   function graphSeries(key) {
@@ -204,14 +202,21 @@
     const newest = rows.length ? rows[rows.length - 1].second : snapshot.current.second;
     const oldest = newest - snapshot.window_seconds + 1;
     const datasets = definition.series.map(([, , key]) => graphSeries(key));
-    const counts = ["total_station_count", "bssid_history"].includes(definition.id);
-    const max = counts ? Math.max(definition.id === "total_station_count" ? 64 : 12, ...datasets.flat().map(point => point.value ?? 0)) : 100;
+    const stations = definition.id === "total_station_count";
+    const counts = stations || definition.id === "bssid_history";
+    const max = counts ? Math.max(stations ? 64 : 12, ...datasets.flat().map(point => point.value ?? 0)) : 100;
+    const format = counts ? number : value => percent(value, definition.id === "retry");
     const x = second => 38 + (second - oldest) / Math.max(1, snapshot.window_seconds - 1) * 518;
     const y = value => 153 - Math.min(max, Math.max(0, value)) / max * 128;
     const card = node("article", `graph-card${definition.id === chosenGraph ? " mobile-selected" : ""}`); card.dataset.graph = definition.id;
     const top = node("div", "graph-top"); top.append(node("h3", "", definition.title));
     const last = datasets[0].find(point => point.second === snapshot.current.second)?.value ?? null;
-    top.append(node("span", "graph-summary", counts ? number(last) : percent(last, definition.id === "retry")));
+    const headline = node("div", "graph-summary");
+    if (stations) {
+      const active = datasets[1].find(point => point.second === snapshot.current.second)?.value ?? null;
+      headline.append(node("p", "", `QBSS: ${number(last)}`), node("p", "", `Active: ${number(active)}`));
+    } else headline.textContent = format(last);
+    top.append(headline);
     card.append(top);
     const legend = node("div", "graph-legend");
     for (const [label, color] of definition.series) {const item = node("span", "legend-item"); item.append(node("span", `swatch ${color}`), document.createTextNode(label)); legend.append(item);}
@@ -233,21 +238,22 @@
     });
     rows.forEach((row, index) => {
       const hit = svgNode("rect", {x: x(row.second) - 2, y: 20, width: 518 / snapshot.window_seconds + 2, height: 136, fill: "transparent"});
-      hit.append(svgNode("title", {}, `${timeLabel(row.second)} · ${row.sample_available ? definition.series.map(([label], s) => `${label}: ${counts ? number(datasets[s][index]?.value) : percent(datasets[s][index]?.value, definition.id === "retry")}`).join(" · ") : "Unavailable sample"}`)); chart.append(hit);
+      hit.append(svgNode("title", {}, `${timeLabel(row.second)} · ${row.sample_available ? definition.series.map(([label], s) => `${label}: ${format(datasets[s][index]?.value)}`).join(" · ") : "Unavailable sample"}`)); chart.append(hit);
     });
     card.append(chart);
-    const view = screens.get(definition.id), identity = view?.identity;
+    const view = screens.get(definition.id);
     const caption = node("div", "graph-identity");
-    if (definition.id === "retry") {
-      caption.append(node("p", "", `Maximum: ${percent(view?.history_maximum, true)}`));
+    if (definition.id === "bssid_history") {
+      caption.append(node("p", "", "BSSIDs detected at any RSSI"));
     } else if (definition.id === "beacons") {
       caption.append(node("p", "", `BSSID above -75 dBm count: ${number(snapshot.beacons.bssids.length)}`));
-    } else if (identity) {
-      if (definition.id === "total_station_count") {
-        const active = snapshot.current.sample_available ? snapshot.current.unique_client_mac_count : null;
-        caption.append(node("p", "", `${stationMaximum()} · Active: ${number(active)}`));
-      }
-      caption.append(node("p", "", reporting(identity)));
+    } else if (["cu", "admission_capacity"].includes(definition.id) && view?.identity) {
+      caption.append(node("p", "", reporting(view.identity)));
+    }
+    if (definition.id !== "bssid_history") {
+      const stats = view?.history_statistics;
+      const prefix = stations ? "Active · " : "";
+      caption.append(node("p", "graph-statistics", `${prefix}Minimum: ${format(stats?.minimum)} · Average: ${format(stats?.average)} · Maximum: ${format(stats?.maximum)}`));
     }
     if (caption.childElementCount) card.append(caption);
     return card;

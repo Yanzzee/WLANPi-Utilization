@@ -284,6 +284,7 @@ def test_status_preserves_null_zero_gap_and_sub_one_retry_percent(web):
     retry = next(screen for screen in value["screens"] if screen["screen_id"] == "retry")
     assert "<1%" in retry["summary"]
     assert retry["history_maximum"] == 0.25
+    assert retry["history_statistics"] == {"minimum": 0.0, "average": 0.125, "maximum": 0.25}
     assert retry["graph_points"][-1]["display_value"] is None
     assert "closed_logs" not in value["publication"]
     assert "logging_control_path" not in value["publication"]["config"]

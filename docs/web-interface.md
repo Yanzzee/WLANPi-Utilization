@@ -178,7 +178,7 @@ and AP Vendor on separate lines. Its table lists grouped BSSIDs, their RSSI and
 advertised station counts, and a QBSS-source mark.
 
 QBSS utilization and admission capacity show the reporting AP. The station sum
-card identifies the station maximum. The Retries card keeps its **Highest**
+card identifies the BSSID maximum. The Retries card keeps its **Highest**
 line visible and adds the BSSID details when that BSSID recorded retries in
 the displayed sample.
 Beacon Loss sums across eligible BSSIDs. Observed active stations counts across
@@ -206,12 +206,14 @@ hosting reuses WLAN Pi's existing browser-tab and touch icons.
 ![Utilization web desktop rolling-history graphs for utilization, stations and clients, retries, beacon loss, admission capacity and BSSIDs](images/web-graphs.png)
 
 Null fields display an em dash; real zeros remain zero. Unavailable graph
-samples break the line. Nonzero retries below 1% display as `<1%`. The retry
-graph shows the latest completed channel percentage at the top and the
-maximum completed channel percentage over 120 seconds in the footer. The
-Beacon loss graph shows the count of eligible BSSIDs for the displayed sample.
-BSSIDs detected uses a 0–12 scale and expands to fit higher counts in the
-displayed history.
+samples break the line. Nonzero retries below 1% display as `<1%`. Channel
+utilization, retry percentage, admission capacity, and beacon loss show the
+minimum, average, and maximum over available samples in the rolling history.
+Station counts shows the latest QBSS sum and active station count in its header,
+with rolling statistics for active stations in its footer. The Beacon loss
+graph also shows the count of eligible BSSIDs for the displayed sample. BSSIDs
+detected includes BSSIDs at any RSSI and uses a 0–12 scale that expands to fit
+higher counts in the displayed history.
 Capture width,
 collecting state, partial-coverage notices, errors, and logging/disk warnings
 come from the owner publication. The browser does not close analyzer buckets
