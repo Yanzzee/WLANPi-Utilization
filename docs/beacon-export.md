@@ -40,7 +40,9 @@ The variable reads the actual current ID; do not pass the literal `SESSION_ID`.
 Mutating controls reject stale IDs. Legacy standalone capture also supports
 `--beacon-pcapng`, but has no managed mid-session controls. `--raw-pcapng` keeps
 its existing diagnostic path and opts out of managed beacon export for that
-session. The two export modes cannot be combined.
+session. It requires an output path, for example
+`--raw-pcapng /tmp/utilization-diagnostic.pcapng`. The two export modes cannot
+be combined.
 
 Default files live under `/var/log/wlanpi-beacon-live/beacons/` for web/FPMS
 sessions, or `<log-dir>/beacons/` for CLI starts. Filenames use
@@ -232,9 +234,11 @@ or physical radio acceptance.
 with bounded queues and visible failure/skip accounting. The offline helper calls
 it directly. It never writes files on the ordered decoder/analyzer delivery path.
 
-Live integration now connects the shared source, bounded worker, rotation,
-retention, status and downloads. Device acceptance remains: install on Pi 4/5,
-start a fresh session, toggle export and CSV/JSONL independently while several
+Pi 4 sustained-load testing confirmed hourly beacon export rotation. Attached
+files also confirmed beacon-only export and matching fields with the
+overlapping JSONL log. See the [device matrix](core-device-matrix.md).
+For broader device coverage, start a fresh session and toggle export and
+CSV/JSONL independently while several
 consumers attach, wait for a time rollover, stop export and download at least
 two closed segments (use a shorter explicit rotation for a quick test). Decode every segment with TShark and check beacon-only
 contents, original times/radiotap and continuity of retry/client history during
@@ -243,8 +247,8 @@ service restart and radio restoration. Use a disposable/test filesystem for
 low-space/failure checks; automated slow/full-disk, queue-overflow and bounded
 shutdown tests cover the corresponding isolation contracts locally.
 
-WiFi-Beacon-analysis end-to-end validation is deferred to later testing and is
-not a 2.1.0 release gate. Export/download and opening files in Wireshark have been
+WiFi-Beacon-analysis end-to-end validation is tracked as follow-up work.
+Export/download and opening files in Wireshark have been
 tested; analytical compatibility/results in that external project are not yet
 validated. For that later check, use a pinned offline project revision, supported
 AP-name information, AP-to-classroom mapping, classroom metadata, schedule rows

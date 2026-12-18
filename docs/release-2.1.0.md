@@ -1,11 +1,11 @@
 # Utilization 2.1.0
 
-These notes describe the 2.1.0 release. Package metadata is aligned at `2.1.0`.
+These notes describe the 2.1.0 release.
 Device smoke acceptance is complete for the agreed scope; external offline
 analysis remains deferred. The release is merged into `main` and tagged
 [`v2.1.0`](https://github.com/Yanzzee/WLANPi-Utilization/tree/v2.1.0) at `83f25de`,
-confirmed from remote refs October 30, 2026. The next phase is
-[Core expansion and default support](roadmap.md); 2.1.0 still defaults to direct.
+confirmed from remote refs October 30, 2026. Direct capture was the 2.1.0
+default. See the [2.2.0 release notes](release-2.2.0.md) for the Core transition.
 
 ## What changes
 

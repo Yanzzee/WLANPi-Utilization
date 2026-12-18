@@ -1,9 +1,9 @@
 # Utilization web interface
 
-The v2.1.0 web interface uses the managed session at
+The web interface uses the managed session at
 `/utilization/`. It provides current metrics, six shared-history graphs,
 sortable BSSID and Stations tables, explicit session/logging controls, and closed
-CSV/JSONL and beacon pcapng downloads. In `2.2.0rc1`, new captures default to Core.
+CSV/JSONL and beacon pcapng downloads. In 2.2.0, new captures default to Core.
 
 The application uses native dark styling by default, including graphs, tables,
 session setup, controls and status messages. It stays dark regardless of browser
@@ -67,7 +67,7 @@ reloader, local assets, host/origin checks, a per-process CSRF token for control
 and no response caching. Restarting this web process invalidates tokens;
 reload open pages before sending another control.
 
-The milestone 4 adapter adds a protected Apps entry, HTTPS route and
+The installer adds a protected Apps entry, HTTPS route and
 separate web service through a private Unix socket. It protects page, status,
 controls and downloads with the platform login. It is included in the standard
 installation; the manual command above retains loopback operation.
@@ -96,6 +96,7 @@ is disabled during shutdown. Start opens the channel setup dialog, including
 the existing CSV/beacon JSONL logging checkbox. During a session the separate
 **Start logging / Stop logging** button controls logging. It is disabled while
 idle, stopping, disconnected or when the owner has no configured log formats.
+The logging and export buttons use the session stop color while active.
 
 The start dialog also offers **Start beacon pcapng export**. The
 **Start beacon export / Stop beacon export** button appears beside logging in
@@ -117,7 +118,8 @@ or unverified tuning is labeled accordingly.
 
 Session setup follows **Band → Capture width → Primary channel**. The width
 menu labels **Band default (20 MHz)** on 2.4 GHz and **Band default (80 MHz)** on
-5/6 GHz. 2.4 GHz offers 20/40 MHz, 5 GHz offers 20/40/80/160/80+80, and 6 GHz
+5/6 GHz. Core offers 20 MHz and, on 5/6 GHz, 80 MHz. With Direct, 2.4 GHz
+offers 20/40 MHz, 5 GHz offers 20/40/80/160/80+80, and 6 GHz
 also offers 320 MHz. The channel dropdown includes only primaries belonging to
 a valid block for the selected width. Band default also filters to its displayed
 width; select **20 MHz** explicitly to access upper 6 GHz edge channels without
@@ -141,7 +143,7 @@ start endpoint validates the same fixed plan, including hand-edited requests.
 The standard channel plan does not override adapter capabilities or regional
 restrictions checked at start.
 
-Fixed center channels used by the form:
+Fixed center channels used by Direct setup and, where supported, Core setup:
 
 | Band | Width | Center channels |
 | --- | --- | --- |
@@ -184,8 +186,6 @@ the displayed sample.
 Beacon Loss sums across eligible BSSIDs. Observed active stations counts across
 the channel.
 
-![Utilization web capture session, channel composition and automatically selected BSSIDs](images/web-session-composition.png)
-
 The metric cards pair QBSS utilization with admission capacity, QBSS station
 count sum with observed active stations, and retries with beacon loss. The duplicated
 one-second BSSID card is removed; rolling composition counts and the completed
@@ -194,16 +194,12 @@ its web start option are hidden pending adapter validation. The existing engine,
 CLI option, API fields and logs retain their definitions; a future verified
 survey display can add a separate line to the CU graph.
 
-![Utilization web current metrics for utilization, retries, admission capacity, stations, observed clients and beacon loss](images/web-metrics.png)
-
 Desktop displays all six graphs. Small screens
 keep the same metric cards and offer a graph selector. The BSSID table uses
 latest snapshot beacon values and explicitly labels rolling observations.
 AP name and the existing metric columns are sortable; missing AP names sort
 last in either direction. Sorting changes table presentation only. Protected
 hosting reuses WLAN Pi's existing browser-tab and touch icons.
-
-![Utilization web desktop rolling-history graphs for utilization, stations and clients, retries, beacon loss, admission capacity and BSSIDs](images/web-graphs.png)
 
 Null fields display an em dash; real zeros remain zero. Unavailable graph
 samples break the line. Nonzero retries below 1% display as `<1%`. Channel
@@ -330,7 +326,8 @@ namespace, and diagnostic bundle. These checks complement the existing
 1. Run the standard installer and open **Apps → Utilization** through normal
    WLAN Pi HTTPS login. No manual web command or SSH tunnel is required.
    An idle service must stay idle until an explicit start, including after reboot.
-2. Start direct capture through the page. Attach CLI and FPMS on the same
+2. Start capture through the page with Core, then repeat with **Use direct
+   capture** selected. Attach CLI and FPMS on the same
    source. Record one owner/TShark/analyzer and matching session ID, metrics,
    history, width/coverage notices, and logging status.
 3. Check a desktop browser and phone-sized viewport, keyboard navigation,
@@ -358,27 +355,17 @@ namespace, and diagnostic bundle. These checks complement the existing
 
 Automated tests cover the API, real broker with synthetic owner, original
 snapshot/completed statistics, read-only consumers, closed-file identity and
-download races, and optional-dependency installation. Actual responsive browser
-rendering and these Pi hardware/performance checks remain acceptance gates.
+download races, and optional-dependency installation. Use the checklist above
+for additional Pi, browser and performance coverage.
 
 ## Launcher and direct hosting
 
-Protected Apps hosting is installed by default in 2.1.0. Pi 4 Apps access,
-login/logout/expiry and page availability after reboot/relogin were confirmed
-during development. The review history below explains the integration; use
-[protected deployment](web-deployment.md) for current install/repair steps and
-[release checks](release-2.1.0.md) for the final release pass.
-
-The user reports good Pi 5 display operation and an October 19 speedtest without
-the earlier count spikes, with different conditions that prevent claiming exact
-replication. The next device check is direct access through the WLAN Pi Apps
-menu. Review of upstream WebUI
-revision `2b112f5a739e4647de4f5fd48948cd16e4d07d94` found an existing
-[internal Nginx auth subrequest](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/install/etc/nginx/wlanpi_webui.conf),
-[session check/revocation hook](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/wlanpi_webui/auth/auth.py),
-and [Apps-card template](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/wlanpi_webui/templates/partials/apps_cards.html).
-The installed Pi image must be checked against these hooks; source review
-alone does not establish its authentication behavior.
+The standard installer adds a bar-chart launcher for **Apps → Utilization**
+and protects `/utilization/` with normal WLAN Pi authentication. Rerun it
+after a supported WebUI update replaces the Apps template. The repair works
+when the protected route already exists. See the
+[protected deployment guide](web-deployment.md) for supported revisions,
+repair and installed-image checks.
 
 Collect that evidence without importing WebUI or changing services:
 
@@ -392,12 +379,5 @@ paths, hashes, and candidate-hook checks; it reads no session stores or keys.
 authentication or enabled hosting. Use `--webui-root` and `--nginx-config` for
 nonstandard installed paths.
 
-The implemented adapter adds a full-page Utilization launcher link and a
-protected `/utilization/` proxy to a separate private Unix-socket backend.
-It validates supported platform sources, preserves existing Apps cards, and
-provides repeat installation, backups and rollback. API expiry displays the
-normal sign-in link while capture continues. See
-[installation and installed-image acceptance](web-deployment.md) for commands,
-authentication boundaries and remaining Pi login/logout/expiry checks. The
-read-only preflight itself still changes no services or Nginx rules. Custom
-Core endpoints remain unnecessary for this integration.
+The proxy connects to a private Unix-socket backend. When sign-in expires,
+the page displays the normal sign-in link while the capture continues.

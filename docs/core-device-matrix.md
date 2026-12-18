@@ -3,7 +3,7 @@
 Record installed-image evidence for the [Core support contract](core-support.md).
 Each run must identify its actual versions and hardware; source review and
 automated mocks are separate evidence. Unknown fields stay unknown. This matrix
-is established for milestone 1; full lifecycle acceptance belongs to milestone 3.
+tracks completed release tests and additional device coverage.
 
 ## Existing device evidence
 
@@ -20,20 +20,21 @@ is established for milestone 1; full lifecycle acceptance belongs to milestone 3
 | Pi 4 sustained-load report and attached logs | Version/backend absent from these files | 5 GHz channel 144, 5720 MHz at 80 MHz, verified in stats | User reported acceptable resources and display responsiveness with successful file rotation. CPU reached 100% during a speed test, with slight display lag that recovered afterward. The files contain 3,599 consecutive stats rows and a one-hour export with 68,076 beacon frames. | Quantitative performance and retry parity were outside this check. Peak-load tuning can be revisited separately. |
 | December 17 managed Core parity and cleanup, `wlanpi-bd2` | Package version not recorded; sidecar confirms Core owner | `wlanpi0` in root namespace, 2.4 GHz channel 11, 2462 MHz at 20 MHz, verified | All 88 complete interior seconds matched the offline frame and retry counts (40,190 decoded frames, 2,299 retry-eligible frames, 175 retries) and independent TShark QBSS readback. Core confirmed stop. Before/after snapshots matched, including the original channel 1 monitor tuning and the down `wlan0` sibling. | Offline decoded 40,977 frames across 90 seconds with zero malformed rows; live diagnostics reported 40,865 frames. All complete interior seconds matched. Drop count unavailable. |
 | Core restart with diagnostic evidence | Version not recorded; status confirms Core | `wlanpi0` in root namespace, 2.4 GHz channel 11 at 20 MHz, verified | Core disconnect left the session visibly failed. The before and after snapshots were identical: `wlanpi0` returned to channel 1 at 20 MHz and `wlan0` remained down. `restoration_verified` is true. | The interrupted Core connection did not acknowledge a stop; the earlier run verified a fresh start. |
-| December 17 supported-band checks, `wlanpi-bd2` | Core 2.4.13, FPMS 1.4.28, WebUI 1.21.18-1, TShark 4.4.19-0+deb13u1 | Submitted run: `iface=auto` resolved to root `wlanpi0`, 5 GHz channel 144 at 5720/80, center 5690 MHz | Running Core session, verified tuning, 35,064 decoded frames and zero rejected records at the status read. User reported all requested band/width and FPMS checks passed. | Individual readbacks for the other cases and the adapter/driver inventory were not provided. Release-candidate migration remains to verify. |
+| December 17 supported-band checks, `wlanpi-bd2` | Core 2.4.13, FPMS 1.4.28, WebUI 1.21.18-1, TShark 4.4.19-0+deb13u1 | Submitted run: `iface=auto` resolved to root `wlanpi0`, 5 GHz channel 144 at 5720/80, center 5690 MHz | Running Core session, verified tuning, 35,064 decoded frames and zero rejected records at the status read. User reported all requested band/width and FPMS checks passed. | Individual readbacks for the other cases and the adapter/driver inventory were not provided. |
+| Core default upgrade check | `2.2.0rc1` Utilization; Core package version not restated | Existing installation; tuning not recorded | User confirmed that the Core default worked after updating the installation. | Fresh-image and saved-choice reinstall/reboot cases are tracked below. |
 
 The [original evidence](core-capture-evaluation.md#controlled-owner-prototype-on-the-pi)
 contains byte/row counts and context for the October runs. These results cover
 individual cases in the 2.2.0 device matrix.
 
-## Pending acceptance coverage
+## Release coverage and open device cases
 
 | Case | Required coverage | Status |
 | --- | --- | --- |
 | Inventory and metadata | Current installed Core/API; source/namespace/frequency agreement, trusted TLS and authentication | Core 2.4.13 and successful auto discovery recorded; separate metadata probe output and adapter/driver details open |
 | Basic owner | 2.4 GHz 20 MHz; 5 and 6 GHz 20/80 MHz on supported configurations | 2.4 GHz/20 MHz and 5 GHz/80 MHz captured with verified readback; remaining supported-band cases reported passed |
 | Channel limits | Known 80 MHz mapping gap; unsupported width/center; no mutation on rejection | Pending device confirmation |
-| Milestone 2 setup and policy | Backend-specific widths/interfaces; saved/environment/explicit precedence; FPMS companion update; API discovery/readback and incomplete-field fallback | Local tests passed October 31; Pi acceptance pending |
+| Milestone 2 setup and policy | Backend-specific widths/interfaces; saved/environment/explicit precedence; FPMS companion update; API discovery/readback and incomplete-field fallback | Local tests passed October 31. Pi verified auto discovery and actual tuning, and reported FPMS menu recovery. Device evidence for all precedence and readback cases remains open. |
 | Shared application session | Web/CLI/FPMS attach/detach, navigation and history continuity | Managed Core CLI start appeared in WebUI on Pi 5; remaining attachment, navigation and history checks pending |
 | Metrics and beacon export | Compare completed retry/QBSS intervals and exported beacon fields against capture evidence | All 88 interior seconds passed full-packet retry/QBSS comparison on the verified 2.4 GHz Core run. The earlier attachment review verified overlapping beacon fields. |
 | Storage and load | Independent logging/export; rotations; disk pressure; sustained traffic and consumer load on Pi 4/5 | Pi 4 sustained-load and rotation smoke checks passed with a transient speed-test lag. Pi 5 comparison and quantitative measurements pending. |

@@ -1,6 +1,6 @@
 # Core capture support contract
 
-This is the support contract for the Core default in `2.2.0rc1`. Utilization
+This is the support contract for the Core default in 2.2.0. Utilization
 owns one decoder/analyzer, shared history, renderers, logging and export. See
 the [roadmap](roadmap.md#ordered-core-milestones) for release acceptance.
 
@@ -147,14 +147,14 @@ existing session's actual configuration without validating ignored proposed
 tuning against a new backend.
 
 Backend precedence is explicit request, process environment, saved backend in
-`/etc/wlanpi-beacon-live/fpms.json`, then Core in `2.2.0rc1`. The saved choice
+`/etc/wlanpi-beacon-live/fpms.json`, then Core. The saved choice
 applies to CLI, web and FPMS. Existing installs with a saved backend keep it.
 Existing installs that used the implicit Direct default now use Core. Environment
 values belong to the process handling the start; keep service overrides consistent.
 The web form initially selects its effective setting and submits that explicit
 choice. Invalid effective settings fail; Core errors never launch direct capture.
 
-The strict local gate passes **1,012 pytest cases in 45.24 seconds with no skips**,
+At milestone 2 the strict local gate passed **1,012 pytest cases in 45.24 seconds with no skips**,
 all four decoder fixtures and both frontend logic modes. The real loopback
 transport cases now also exercise spawned metadata discovery and authenticated
 actual-channel readback before decoding/exporting the same packets. Coverage
@@ -164,5 +164,5 @@ attachment, and stale policy detection. Two existing fork warnings remain.
 Test/preview temporary socket paths use `/tmp` on Linux and macOS.
 
 The [device matrix](core-device-matrix.md) tracks hardware evidence and
-release-candidate migration. API-managed whole-radio operation remains upstream
+default migration. API-managed whole-radio operation remains upstream
 follow-up work.

@@ -1,10 +1,9 @@
 # Development Guide
 
-The release candidate is `2.2.0rc1`; 2.1.0 is the released baseline.
-The [current roadmap](roadmap.md) defines Core expansion and default support.
-Use the [release checks](release-2.1.0.md#final-release-checks)
-and [managed runtime history](managed-runtime-roadmap.md) for completed evidence.
-External WiFi-Beacon-analysis validation is deferred and does not block 2.1.0.
+This checkout targets release 2.2.0. The [current roadmap](roadmap.md) records
+Core expansion, the default transition and follow-up work. Use the
+[publication checklist](release-2.2.0.md#publication-checklist) for the final
+checks and distribution build.
 
 This guide is for contributors and future Codex runs. Read
 [AGENTS.md](../AGENTS.md) and [architecture.md](architecture.md) before changing
@@ -296,6 +295,7 @@ See [logging.md](logging.md) for the public contract.
 
 - `README.md`: concise user overview, installation, operation.
 - `docs/roadmap.md`: current status, next-phase decisions and acceptance gates.
+- `docs/release-2.2.0.md`: changes, upgrade instructions and publication checklist.
 - `docs/managed-runtime-roadmap.md`: completed 2.1.0 plan and dated evidence.
 - `docs/trixie-roadmap.md`: completed Trixie migration and dated evidence.
 - `docs/core-capture-evaluation.md`: Core integration details and pinned findings.

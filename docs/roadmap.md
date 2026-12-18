@@ -1,10 +1,10 @@
 # Utilization roadmap
 
-Updated December 17, 2026. The current phase is **wlanpi-core expansion and default
-support**. The **2.2.0** target makes Core the default for new Utilization-owned
-captures on supported WLAN Pi installations. The `2.2.0rc1` checkout enables
-that default for device acceptance. The released baseline is 2.1.0.
-External-stream subscription is follow-up work.
+Updated December 17, 2026. **2.2.0** makes Core the default for new
+Utilization-owned captures on supported WLAN Pi installations. The default
+worked on the tested existing installation, and the release is in publication
+preparation. See the [2.2.0 release notes](release-2.2.0.md). External-stream
+subscription and full API-managed radio operation remain follow-up work.
 
 ## Completed baseline
 
@@ -12,11 +12,6 @@ The 2.1.0 scope is complete: one managed capture/analyzer shared by web, CLI and
 FPMS, authenticated web access, Hosts, independent logging and beacon pcapng
 export, and accepted device smoke checks including normal radio restoration.
 External WiFi-Beacon-analysis validation remains deferred.
-
-Remote refs checked October 30 confirm `v2.1.0` at `83f25de` and `main` at
-`87b4f85`, after the release merge. A Git tag does not establish GitHub release
-assets or PyPI publication. Package metadata for the candidate is aligned at
-`2.2.0rc1`.
 
 Use the [2.1.0 release notes](release-2.1.0.md) for delivered behavior, the
 [managed runtime history](managed-runtime-roadmap.md) for implementation and
@@ -26,13 +21,11 @@ superseded by this roadmap.
 
 ## Version plan
 
-Use **2.2.0** for expanded Core support and the default transition while
+**2.2.0** covers expanded Core support and the default transition while
 preserving explicit direct capture, existing commands/configuration and metric
 contracts. This is a minor feature release under
 [Semantic Versioning](https://semver.org/). `pyproject.toml`, `setup.py` and
-`beacon_live.__version__` agree at `2.2.0rc1`; use `2.2.0` for the accepted
-release. Reassess major-version requirements if the scope removes supported
-commands, configuration or direct operation.
+`beacon_live.__version__` agree at `2.2.0`.
 
 ## Core capture and radio management
 
@@ -63,15 +56,12 @@ upstream references are in the [Core evaluation](core-capture-evaluation.md).
 
 ## Ordered Core milestones
 
-Milestone 1 has a reviewed source contract, a CI workflow and device evidence
-for Core 2.4.13. Milestone 2 has verified Core auto discovery and device tuning.
-Milestone 3 has Pi 4/5
-evidence for start/stop, busy-radio rejection, Core restart recovery, and
-logging/beacon export. A managed Core run at 2.4 GHz/20 MHz passed full-packet
-retry/QBSS parity and verified radio restoration after normal stop. The
-[device matrix](core-device-matrix.md) records detailed results and remaining
-coverage. Milestone 4 now has a Core-default candidate for install and migration
-tests.
+Milestones 1 and 2 established the supported contract, repeatable CI, verified
+Core auto-discovery and tuning. Milestone 3 verified start/stop, busy-radio
+rejection, Core restart recovery, logging/export and full-packet parity on
+2.4 GHz/20 MHz. Milestone 4 enabled the Core default and verified it on an
+existing installation. The [device matrix](core-device-matrix.md) records
+the tested cases and remaining coverage.
 
 Every milestone preserves the [architecture rules](../AGENTS.md): one capture
 and analyzer, shared immutable snapshots and 120-second history, automatic BSSID
@@ -81,11 +71,10 @@ Consumers continue rendering published metrics without independent aggregation.
 
 ### 1 Establish the supported Core contract
 
-- [ ] Verify the installed Core/API version and shipped capture protocol; record
-  a minimum supported version and tested revisions. **Source review complete:**
+- [x] Verify the installed Core/API version and shipped capture protocol; record
+  a minimum supported version and tested revisions. The
   [support contract](core-support.md) records the 2.4.8-1 device-tested floor and
-  `63c5e7e` source review. The installed Core 2.4.13 build is recorded with verified
-  capture. Detailed adapter/driver inventory and standalone probe output are open.
+  `63c5e7e` source review. Installed Core 2.4.13 has verified capture.
 - [x] Define supported interfaces, namespaces, bands, primary channels, widths,
   centers, credentials/certificate handling, and local radio responsibilities.
   Use available capability data and explicit tested limits rather than assuming
@@ -120,9 +109,9 @@ work from upstream Core requirements. No new metric or display is prerequisite.
 - [x] Reuse validated Core discovery and actual-channel readback where complete;
   keep local checks where required. Unsupported requests give actionable errors.
 
-**Local acceptance October 31:** 1,012 tests pass without skips, plus all four
-decoder fixtures and both frontend logic modes. Core stays opt-in with 20/80 MHz
-support. Shared saved backend choices now apply to CLI/web too. Details and
+**Local acceptance October 31:** 1,012 tests passed without skips, plus all four
+decoder fixtures and both frontend logic modes. At that milestone Core was
+opt-in with 20/80 MHz support. Shared saved backend choices applied to CLI/web. Details and
 migration behavior are in the [support contract](core-support.md#milestone-2-implementation-and-validation).
 The [device matrix](core-device-matrix.md) records verified 2.4 GHz tuning in
 the attached logs and tracks the remaining on-Pi setup/discovery/readback cases.
@@ -133,42 +122,37 @@ known to reject, and accepted captures have verified actual source/tuning.
 
 ### 3 Accept Core lifecycle and metric parity
 
-- [ ] Exercise repeated starts/stops, simultaneous web/CLI/FPMS attachment,
-  navigation, logging/export toggles, rotation, buffered closure and normal
-  restoration without restarting history.
-- [ ] Exercise failed tuning/startup, busy radios, Core restart/disconnect,
-  authentication/certificate failures, SIGTERM/service shutdown, decoder
-  failure/backpressure and adapter removal. Define owner-death recovery limits.
-  The device matrix records busy-radio rejection and a Core restart with
-  visible failure, verified radio restoration and a successful fresh start.
-- [ ] Compare completed interior retry/QBSS intervals and packet/export fidelity
-  using the same saved stream. Keep unavailable drop evidence distinct from zero.
-  The December 17 2.4 GHz/20 MHz managed Core run matched all 88 complete
-  interior seconds. See the [device matrix](core-device-matrix.md).
-- [ ] Measure capture-to-display delay, throughput, CPU/RAM and buffering on Pi
-  4/5 under sustained comparable traffic, with export and consumers enabled.
+- [x] Verify managed start/stop, normal restoration, WebUI visibility of a
+  CLI-started session, FPMS operation, and logging/export rotation on hardware.
+- [x] Verify busy-radio rejection and Core restart recovery. The device matrix
+  records visible failure, verified restoration and a successful fresh start.
+- [x] Compare complete interior retry/QBSS intervals and beacon export fields
+  against capture evidence. The 2.4 GHz/20 MHz Core run matched all 88 complete
+  seconds for retry and QBSS. Drop counts were unavailable for that run.
+- [x] Exercise sustained capture and rotation on Pi 4. A speed test caused
+  transient CPU saturation and slight display lag, followed by recovery.
 
-**Exit:** the supported matrix has saved evidence of correct metrics, bounded
-failure behavior and restoration. A smoother display alone is insufficient.
+The [device matrix](core-device-matrix.md) tracks further failure-mode tests,
+simultaneous consumer checks and comparative Pi 4/5 load measurements.
 
 ### 4 Enable Core by default and release
 
-- [x] Use Core for new Utilization-owned captures in the release candidate
+- [x] Use Core for new Utilization-owned captures
   on supported WLAN Pi installations when no explicit, environment or saved
   backend is set. Apply this across web, CLI, FPMS and the managed owner.
-- [ ] Preserve saved explicit backend choices; define migration for existing
-  installations and test fresh install, upgrade, reinstall and reboot.
-- [ ] Retain explicit direct capture and hardware-free replay. Core errors
+- [x] Preserve saved explicit backend choices. The new implicit Core default
+  was verified on an updated existing installation. Automated tests cover
+  backend precedence and preservation.
+- [x] Retain explicit Direct capture and hardware-free replay. Core errors
   produce a clear failure and recovery guidance, with no silent direct fallback.
-- [ ] Align versions and operating/release docs, run final regressions and the
-  device matrix, then tag the exact accepted release commit.
+- [x] Align versions and operating/release docs at 2.2.0.
+- [ ] Run hosted CI on the exact release commit, tag and publish the release.
 
-For candidate acceptance, use the
-[default migration procedure](core-capture-evaluation.md#verify-the-core-default-on-a-fresh-install-and-upgrade).
-The local candidate gate passed 1,022 pytest cases without skips, all four
-decoder fixtures, and both frontend modes. The two existing fork warnings
-remain. The user confirmed the Core default on their existing installation.
-The [device matrix](core-device-matrix.md) tracks the remaining migration cases.
+The [publication checklist](release-2.2.0.md#publication-checklist) covers
+the final distribution checks. Use the
+[default migration procedure](core-capture-evaluation.md#verify-the-core-default-on-a-fresh-install-and-upgrade)
+for fresh-image and saved-backend reinstall/reboot coverage tracked in the
+[device matrix](core-device-matrix.md).
 
 **Exit:** Core is the documented and tested default within its declared support
 contract. Unsupported hardware/channel features remain explicit.

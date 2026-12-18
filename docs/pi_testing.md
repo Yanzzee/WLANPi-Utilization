@@ -4,8 +4,9 @@ This is the hardware verification playbook for Utilization. Normal users
 should start with the [README](../README.md). Contributors should also read
 [development.md](development.md) and [architecture.md](architecture.md).
 
-For the final 2.1.0 pass, start with the [release checklist](release-2.1.0.md).
-The detailed checks below cover additional hardware combinations.
+For 2.2.0, start with the [release checklist](release-2.2.0.md#publication-checklist)
+and [Core device matrix](core-device-matrix.md). The detailed checks below
+cover additional hardware combinations.
 
 The setup and smoke scripts do not change services. The standard installer
 updates CLI/FPMS, the managed broker and authenticated web hosting; it restarts
@@ -132,8 +133,8 @@ sudo /opt/wlanpi-beacon-live/bin/wlanpi-utilization \
 
 Stop with Ctrl-C. Repeat with `--band 5 --channel 36` and `--band 6 --channel 5`,
 using distinct log directories and filenames. Omit `--channel-width 20` to
-exercise the default 80 MHz capture on 5/6 GHz, then test wider explicit
-settings only where supported. Compare saved packets against logged QBSS/RSSI
+exercise the default 80 MHz capture on 5/6 GHz. Select Direct explicitly
+when testing 40 MHz or widths beyond 80 MHz. Compare saved packets against logged QBSS/RSSI
 and the independent retry counts described below. Check requested/actual
 width and coverage in the PCAPNG sidecar; unsupported or unverified definitions
 must remain explicit.
@@ -228,8 +229,8 @@ sudo .venv/bin/wlanpi-utilization \
 
 Let it run for at least 60 seconds, then stop it normally. Keep all of:
 
-- `channel36.pcapng`, the full-length packets written by the exact TShark
-  process that supplied live fields;
+- `channel36.pcapng`, the full-length packets from the same source that
+  supplied the live decoder;
 - `channel36.pcapng.json`, containing requested/actual definitions, read-back
   status, coverage warnings, negotiated TShark fields, record counts, and
   reported drops when available; and
@@ -300,7 +301,8 @@ tshark -n -r /tmp/beacon-live-validation/channel36.pcapng \
 ### Controlled width matrix
 
 Repeat the same-primary test with controlled AP/client traffic at 20, 40+, 40-,
-80, and 160 MHz where the adapter supports each mode. For every run:
+80, and 160 MHz where the adapter supports each mode. Select Direct explicitly
+for 40 and 160 MHz. For every run:
 
 1. Keep primary/control channel 36 (5180 MHz); change only advertised width and
    center. Generate sustained unicast traffic in both directions and introduce
@@ -469,7 +471,7 @@ ip netns list
 4. If an available test radio already resides in a named namespace, inspect it
    with `sudo ip netns exec NAME iw dev` and
    `sudo ip netns exec NAME iw phy`. Run
-   `sudo wlanpi-utilization --standalone --iface IFACE --netns NAME --band 2.4 --channel 1 --local-cu --log`.
+   `sudo wlanpi-utilization --standalone --capture-backend direct --iface IFACE --netns NAME --band 2.4 --channel 1 --local-cu --log`.
    Replace NAME and IFACE with its actual identifiers. Verify capture, channel
    read-back, survey updates when supported, and namespace metadata. Repeat
    with `--netns NAME` alone to check discovery restricted to that namespace.
@@ -477,8 +479,8 @@ ip netns list
    `WLANPI_UTILIZATION_IFACE=IFACE` in its service override.
 5. When multiple equally suitable monitors exist, automatic discovery should
    report ambiguity and name the choices. Choose one explicitly and confirm it
-   works. Renamed interfaces should work through discovery without a `wlan0`
-   naming assumption. Automated tests cover these cases when hardware is absent.
+   works. Direct discovers renamed interfaces. Core monitors must keep a
+   compatible `wlanpiN` name. Automated tests cover discovery without hardware.
 6. Test a nonexistent namespace or interface with explicit CLI overrides and
    confirm a useful command/target error. A failed front-panel child should
    return to a responsive channel menu. Remove test overrides afterward.
@@ -593,8 +595,9 @@ or other capture still must, including one on that same managed interface.
    or a Core-managed connection on that same radio. Utilization must refuse
    without stopping the owner. Do not use a radio carrying the only management
    connection for this test. Confirm a tool on a separate phy is unaffected.
-7. Using an available idle, uncontrolled managed interface, test explicit CLI
-   capture and Ctrl+C. Confirm its original managed mode and UP/down flag return.
+7. Using an available idle, uncontrolled managed interface, test explicit
+   Direct CLI capture and Ctrl+C. Confirm its original managed mode and
+   UP/down flag return.
    When an available namespaced test radio exists, repeat restoration there.
 
 Startup failure, partial preparation, restore-command failure, and replacement

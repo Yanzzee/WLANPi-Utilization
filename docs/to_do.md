@@ -1,9 +1,8 @@
 # Utilization idea backlog
 
-The [current roadmap](roadmap.md) governs the next phase: wlanpi-core expansion
-and default support, proposed for 2.2.0. The [2.1.0 release notes](release-2.1.0.md)
-and [managed runtime history](managed-runtime-roadmap.md) record completed scope
-and acceptance. External offline beacon analysis remains deferred.
+The [current roadmap](roadmap.md) tracks Core expansion, the 2.2.0 default and
+follow-up work. The [2.2.0 release notes](release-2.2.0.md) record the changes
+and device evidence. External offline beacon analysis remains deferred.
 
 ## Open ideas beyond the Core phase
 

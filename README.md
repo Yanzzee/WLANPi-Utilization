@@ -1,10 +1,9 @@
 # Utilization
 
-**2.1.0** adds one managed capture session shared by web, CLI and FPMS,
-authenticated WLAN Pi Apps access, a Hosts table, and beacon-only pcapng export.
-See the [2.1.0 release notes](docs/release-2.1.0.md). The `2.2.0rc1` release
-candidate defaults new Utilization-owned captures to Core on supported WLAN Pi
-installations. See the [2.2.0 roadmap](docs/roadmap.md) for acceptance status.
+**2.2.0** defaults new Utilization-owned captures to WLAN Pi Core on supported
+installations. It keeps Direct available, repairs the authenticated Apps launcher
+after supported WebUI upgrades, and updates the dashboard and rolling graphs.
+See the [2.2.0 release notes](docs/release-2.2.0.md) and [roadmap](docs/roadmap.md).
 
 Utilization is a live 802.11 beacon and channel analyzer for WLAN Pi
 hardware. It uses one fixed capture definition for the run: 20 MHz by default
@@ -24,29 +23,30 @@ the band and channel, not an SSID or BSSID.
 ![Utilization beacon loss screen](docs/images/beacon-loss_screen.png)
 ![Utilization composition screen](docs/images/composition_screen.png)
 
-![Utilization web interface rolling-history graphs](docs/images/web-graphs.png)
-
 ## Requirements
 
 The target is WLAN Pi hardware running WLAN Pi OS 26.10 DeadEye
 (Debian 13 Trixie) with:
 
-- WLAN Pi FPMS 1.4.24 and its supported 128×128 display/control stick;
+- a supported WLAN Pi FPMS installation for the 128×128 front panel
+  (tested layouts include 1.4.24, 1.4.26 and 1.4.28);
 - Python 3.13 or newer (the Trixie target is Python 3.13);
 - a monitor-mode-capable Wi-Fi interface supporting the selected frequency;
 - `git`, `ip`, `iw`, Dumpcap and TShark 4.4 (verified with 4.4.19); and
 - root access through `sudo`.
 
-Pi 4 and Pi 5 have been exercised during 2.1.0 testing. Protected web hosting
-also needs a supported WLAN Pi WebUI/Nginx installation; the installer checks
-its authentication integration before changing files. The standard installer
-includes the Flask/Waitress web dependencies.
+Pi 4 and Pi 5 were exercised during release testing. Core capture requires
+a supported local wlanpi-core installation and an existing `wlanpiN` monitor
+interface. Core 2.4.13 was verified on Trixie. Protected web hosting requires
+a supported WLAN Pi WebUI/Nginx installation, including WebUI 1.21.18-1.
+See the [Core support contract](docs/core-support.md) and
+[protected web deployment](docs/web-deployment.md).
 
 The adapter, driver, and regulatory domain must permit the selected channel
-definition, not only its primary frequency. The application checks `iw phy`,
-reads the actual configured definition back from `iw`, and reports a clear
-error or a one-time 20 MHz fallback when the default 80 MHz definition cannot
-be used.
+definition, including its width and center frequency. The application checks
+capabilities and verifies actual tuning. Direct can retry at 20 MHz when
+automatic 80 MHz tuning fails. For a known Core 80 MHz mapping gap, explicitly
+select 20 MHz or use Direct.
 Some adapters do not expose usable local survey counters, but beacon-based
 screens can still work.
 
@@ -82,7 +82,7 @@ It also installs the pinned Core WebSocket client (`websockets 15.0.1`) into
 the app environment. This downloads a runtime wheel on first installation;
 for an offline Pi, pass `--wheel-dir DIRECTORY` containing a compatible wheel.
 
-**Core is the default in `2.2.0rc1`.** It applies to new captures when no
+**Core is the default in 2.2.0.** It applies to new captures when no
 backend has been selected. Utilization still handles local radio safety and
 restoration. Use [Direct capture](docs/core-support.md) for radios and widths
 outside the Core support contract. To save Direct for CLI, WebUI and FPMS:
@@ -107,7 +107,7 @@ sudo wlanpi-utilization --capture-backend core --iface wlanpi0 \
 ```
 
 Core starts log `Capture backend: core` to stderr/the FPMS journal. The owner
-backend still requires an existing `wlanpiN` monitor and supports verified
+backend requires an existing `wlanpiN` monitor and supports verified
 20/80 MHz configurations; see [Core acceptance](docs/core-capture-evaluation.md).
 Core setup limits its source/width choices accordingly. Unsupported 80 MHz
 primaries (5 GHz channels 153/157/161/169/173/177) are omitted from the Core FPMS
@@ -137,8 +137,9 @@ a session explicitly. Reopening a browser or FPMS display attaches to an existin
 session; it does not reset history. Saved backend/runtime settings survive upgrades.
 
 The front panel and live CLI discover interfaces in the root and named network
-namespaces. They prefer an existing monitor interface supporting the selected
-frequency, such as WLAN Pi Core's `wlanpi0`. Multiple equally suitable candidates
+namespaces. Core selects a compatible monitor such as `wlanpi0`. Direct
+prefers an existing monitor and can use a suitable idle managed interface.
+Multiple equally suitable candidates
 require an explicit choice. Configure `WLANPI_UTILIZATION_IFACE` and, when needed,
 `WLANPI_UTILIZATION_NETNS` in the FPMS service environment as described in
 [Troubleshooting](docs/troubleshooting.md#the-wi-fi-interface-is-missing).
@@ -158,7 +159,7 @@ After installation, check TShark decoding without opening a radio:
 
 For installation or capture failures, collect a diagnostic bundle from this
 checkout with `sudo ./scripts/pi_collect_debug.sh`. See the
-[2.1.0 release notes](docs/release-2.1.0.md) for tested behavior, remaining
+[2.2.0 release notes](docs/release-2.2.0.md) for tested behavior, remaining
 hardware validation, and known follow-ups.
 
 SSID bytes from TShark are decoded once before analysis. Printable UTF-8 names
@@ -306,7 +307,7 @@ cap. It stops export at a 256 MiB free-space reserve and closes buffered output.
 Opening, refreshing, or closing the page leaves capture running. The manual
 development server listens on loopback.
 
-Hosts shows observed wireless client MACs, vendor/local indicator, latest observed
+The **Stations** tab shows observed wireless client MACs, vendor/local indicator, latest observed
 SSID/BSSID context, last activity, last transmitted RSSI, Tx/Rx data-frame counts
 and Tx retry percentage from the same rolling two-minute window. Missing signal
 or retry data stays unavailable. See [station observation rules](docs/web-interface.md#stations-tab).
@@ -321,8 +322,8 @@ The normal FPMS installation makes both CLI commands available system-wide:
 - `wlanpi-utilization` runs live capture directly; and
 - `utilization` provides the `live`, `replay`, and `retry-debug` workflows.
 
-Live capture configures the wireless interface, tunes it, and starts TShark,
-so it normally requires `sudo`. Replay and help do not require root. Writing
+Live capture prepares the radio, verifies tuning, and starts TShark, so it
+normally requires `sudo`. Replay and help do not require root. Writing
 to `/var/log/wlanpi-beacon-live` also requires appropriate permissions, which
 the examples below obtain with `sudo`.
 
@@ -341,11 +342,11 @@ sudo wlanpi-utilization --standalone --band 5 --channel 36 \
 # Hardware-free replay of the included sample (run from the repository)
 utilization replay --input samples/tshark_qbss_sample.tsv
 
-# Explicit 6 GHz center frequency instead of band/channel mapping
+# Explicit 6 GHz primary frequency instead of band/channel mapping
 sudo wlanpi-utilization --frequency-mhz 5975
 
-# Explicit 160 MHz override: primary 5180 MHz, center 5250 MHz
-sudo wlanpi-utilization --frequency-mhz 5180 \
+# Direct 160 MHz override: primary 5180 MHz, center 5250 MHz
+sudo wlanpi-utilization --capture-backend direct --frequency-mhz 5180 \
   --channel-width 160 --center-frequency1-mhz 5250
 
 # Save all frame types for diagnostics, plus a JSON sidecar
@@ -353,7 +354,8 @@ sudo wlanpi-utilization --standalone --band 5 --channel 36 \
   --raw-pcapng /tmp/utilization-channel36.pcapng
 
 # Explicit interface in an existing named network namespace
-sudo wlanpi-utilization --iface capture1 --netns capture-lab --band 2.4 --channel 1
+sudo wlanpi-utilization --capture-backend direct \
+  --iface capture1 --netns capture-lab --band 2.4 --channel 1
 
 # General and workflow-specific help
 wlanpi-utilization --help
@@ -367,7 +369,8 @@ utilization live --help
 `--channel-width auto` is the default: 20 MHz on 2.4 GHz and the standard
 80 MHz block containing the selected primary on 5 GHz and 6 GHz. The capture
 does not retune in response to beacon contents. Explicit widths above 20 MHz
-require `--center-frequency1-mhz`; 80+80 also requires
+require `--center-frequency1-mhz`. Core accepts only 20 and 80 MHz.
+Direct 80+80 also requires
 `--center-frequency2-mhz`.
 
 Retry numerator and denominator include only eligible frames associated through
@@ -560,13 +563,14 @@ before copying the application into `/opt/wlanpi-beacon-live`.
 
 ## Documentation
 
-- [Current roadmap](docs/roadmap.md) — completed baseline, proposed 2.2.0 Core
-  expansion/default milestones, acceptance gates and later radio API work.
+- [Current roadmap](docs/roadmap.md) — 2.2.0 Core milestones, acceptance
+  evidence and follow-up work.
 - [Core support contract](docs/core-support.md) — reviewed API versions, source
   and channel boundary, authentication and local radio responsibilities.
 - [Core device matrix](docs/core-device-matrix.md) — existing physical evidence,
   pending installed-image checks and the run-record template.
-- [2.1.0 release notes](docs/release-2.1.0.md) — changes, upgrade behavior,
+- [2.2.0 release notes](docs/release-2.2.0.md) — changes, upgrade behavior and publication checks.
+- [2.1.0 release notes](docs/release-2.1.0.md) — managed-runtime changes, upgrade behavior,
   limitations, deferred offline analysis and completed release checks.
 - [Managed runtime history](docs/managed-runtime-roadmap.md) — completed v2.1.0
   milestones for shared sessions and beacon export, with acceptance evidence.

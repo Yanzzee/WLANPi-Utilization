@@ -1,6 +1,10 @@
 # Busy-channel identity and missing-data validation
 
-**Latest device feedback, October 23, 2026:** Pi 4/5 speedtests did not cause
+**December 17, 2026:** A sustained Pi 4 run completed file rotation and the
+display recovered after a speed test briefly saturated the CPU and caused
+slight lag. See the [device matrix](core-device-matrix.md).
+
+**October 23, 2026:** Pi 4/5 speedtests did not cause
 significant display/graph delays. CPU was about 8% on a lightly used Pi 5
 channel and similar on Pi 4. These are reported spot checks; controlled
 adapter/driver and sustained-load comparisons remain useful follow-ups.
@@ -61,9 +65,9 @@ path; it does not prove the user's particular Pi 5 packets had bad FCS.
 The managed owner publishes cumulative capture-record, decoded-frame,
 rejected-row and bad-FCS counts, latest decoded capture timestamp, and whether
 FCS fields were negotiated. The web page and
-`wlanpi-utilization session status --summary` expose these counters. The web
-page measures stream age using server time, independently of browser clock
-skew and the HTTP receive time. This does not complete buckets or move graphs.
+`wlanpi-utilization session status --summary` expose these counters. Status
+also includes `capture_health.latest_timestamp`, the time of the latest
+decoded frame. The web page can use it to show a stale-stream hint.
 
 A growing stream age can mean quiet traffic, decoder buffering, or capture
 loss. Rejected rows are parser/non-WLAN records, not a hardware drop counter.
@@ -80,18 +84,20 @@ records adapter IDs, drivers and bus speed when `lsusb` is installed.
 ## Repeat on the Pi
 
 Reinstall the updated app and restart its broker/web process using the
-[web instructions](web-interface.md). Keep direct capture as the default.
+[web instructions](web-interface.md). Select Direct explicitly to reproduce
+the original test, then repeat with Core for comparison.
 Repeat the same band, primary channel, width, adapter and speedtest target on
 Pi 4/5 where possible. Record idle, download, upload and recovery periods.
 Watch client/BSSID counts, bad FCS, rejected rows, latest completed sample time,
-and capture-stream age. Confirm the session ID/history survive browser changes.
+and the latest capture timestamp from session status. Confirm the session
+ID/history survive browser changes.
 
 If the spike persists, use the existing same-source full-packet diagnostic
 capture for a short 15–30 second interval. Stop the current session explicitly
 first. Substitute the actual test band/channel:
 
 ```bash
-sudo wlanpi-utilization --managed --band 5 --channel 36 --start-only \
+sudo wlanpi-utilization --managed --capture-backend direct --band 5 --channel 36 --start-only \
   --raw-pcapng /tmp/utilization-speedtest.pcapng \
   --log-dir /var/log/wlanpi-beacon-live
 sudo wlanpi-utilization session status --summary

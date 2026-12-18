@@ -6,12 +6,11 @@ existing login, session revocation, idle expiry and maximum session age.
 Utilization remains a separate backend and managed capture consumer; no custom
 Core endpoint or additional analyzer is introduced.
 
-Implementation and local regression checks are complete. On October 20 the
-user confirmed Pi 4 Apps access, login/logout/expiry, existing-session attachment,
-and web-page availability after reboot/relogin. Remaining release/device checks
-below include failure recovery, download authorization and capture-idle startup.
-Use the [2.1.0 final checks](release-2.1.0.md#final-release-checks) for the bounded
-release pass; the longer matrix below supports troubleshooting and wider coverage.
+2.2.0 supports the reviewed WebUI 1.21.18-1 package and restores a missing Apps
+card when the protected route survives an upgrade. Prior Pi 4 testing confirmed
+Apps access, login/logout/expiry, existing-session attachment and page
+availability after reboot/relogin. See the
+[release notes](release-2.2.0.md) and the installed Pi checklist below.
 
 ## Install on the Pi
 
@@ -26,7 +25,7 @@ This installs CLI/FPMS, the managed broker, web dependencies, Apps card, protect
 route and web service. It first validates the supported platform without writes,
 then installs application components and applies protected web integration.
 Saved backend/runtime choices are preserved. New FPMS installs default to
-managed mode and Core capture in `2.2.0rc1`. `--with-web` remains accepted for
+managed mode and Core capture in 2.2.0. `--with-web` remains accepted for
 older instructions. `--without-web` skips web dependencies and integration
 while retaining an existing route.
 

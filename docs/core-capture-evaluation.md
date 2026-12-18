@@ -1,10 +1,10 @@
 # Core capture backend evaluation
 
-**Direction updated December 17, 2026:** 2.2.0 targets a Core default for new
+**Updated December 17, 2026:** 2.2.0 uses WLAN Pi Core by default for new
 Utilization-owned captures on supported WLAN Pi installations. The
-[current roadmap](roadmap.md) defines the compatibility, lifecycle and migration
-gates and schedules external-stream subscription as follow-up work. Core is
-the `2.2.0rc1` default, and Direct is the 2.1.0 default.
+[current roadmap](roadmap.md) records the compatibility, lifecycle and
+migration results and schedules external-stream
+subscription as follow-up work.
 
 The October 14 decision to retain direct as the recommended default applied to
 the completed Trixie/2.1.0 baseline. Its requirement for another decision before
@@ -182,10 +182,11 @@ In the development venv, run the transport checks with the Pi's TShark:
 
 ## Optional Core development
 
-The original optional-backend stages now feed the
+These original optional-backend stages led to the
 [Core expansion and default roadmap](roadmap.md#ordered-core-milestones).
-Evaluation, the owner prototype and client packaging are implemented. Parity
-and default migration remain pending acceptance for 2.2.0.
+2.2.0 has device evidence for metric parity and the Core default on an
+existing installation. The [device matrix](core-device-matrix.md) tracks the
+remaining coverage.
 
 1. **Evaluation/device inventory:** run the metadata probe and decoder transport
    checks; confirm the installed Core contract and namespace/frequency behavior.
@@ -201,9 +202,7 @@ and default migration remain pending acceptance for 2.2.0.
    captures on supported WLAN Pi installations. Preserve explicit direct
    settings, test upgrades, and report Core failures without falling back.
 
-The `2.2.0rc1` candidate defaults to Core and honors a saved Direct preference.
-
-### Remaining optional-backend work
+### Optional-backend implementation history
 
 The owner prototype already delegates tuning and packet capture to Core and
 feeds one PCAPNG stream to the existing decoder/analyzer. The details below
@@ -320,7 +319,7 @@ check `config.core_diagnostics_path` in `sudo wlanpi-utilization session status
 The report contains the pre-capture baseline while running and the restoration
 comparison after cleanup. Save the final status before starting another session.
 
-In `2.2.0rc1`, unspecified CLI/web starts honor the saved backend
+In 2.2.0, unspecified CLI/web starts honor the saved backend
 setting as FPMS does. Explicit requests override process environment, which
 overrides the saved setting; Core is the fallback when neither is configured.
 To return the shared saved choice to direct, reinstall with `--fpms-backend direct`.
@@ -549,7 +548,7 @@ The raw diagnostic capture and managed beacon export use distinct output modes.
 
 ### Verify the Core default on a fresh install and upgrade
 
-1. On a fresh supported WLAN Pi image, install `2.2.0rc1` using
+1. On a fresh supported WLAN Pi image, install 2.2.0 using
    `sudo ./scripts/install_wlanpi_fpms.sh` with no backend flag. Check that
    `capture_backend` is absent from `/etc/wlanpi-beacon-live/fpms.json` and that
    `WLANPI_UTILIZATION_CAPTURE_BACKEND` is unset in the CLI and services. Start a session
@@ -558,7 +557,7 @@ The raw diagnostic capture and managed beacon export use distinct output modes.
    and check that `session status --summary` reports `config.capture_backend`
    as `core` and `capture_definition_verified` as `true`. Stop between starts.
 2. On an existing installation with `"capture_backend": "direct"` in
-   `/etc/wlanpi-beacon-live/fpms.json`, install the candidate with the same
+   `/etc/wlanpi-beacon-live/fpms.json`, install 2.2.0 with the same
    command. You can seed this case on the previous build with
    `sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend direct`. Verify that
    CLI, WebUI and FPMS still select Direct by default.

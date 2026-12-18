@@ -1,12 +1,10 @@
 # Trixie migration and release checks
 
 This records the earlier 2.0.0 migration/release work. Use the
-[2.1.0 release notes and checks](release-2.1.0.md) for current managed-session,
-web and export behavior, and the [current roadmap](roadmap.md) for the next
-Core expansion/default phase. The v2.0.0 and v2.1.0 tags now exist. Acceptance,
-publication next steps and backend decisions below are historical; they do not
-reopen completed releases or govern the next phase. Historical Display/left-exit
-instructions describe the former standalone runtime.
+[current release notes](release-2.2.0.md) and [roadmap](roadmap.md) for supported
+installation and Core capture. The v2.0.0 and v2.1.0 tags record the earlier
+releases. Display and left-exit instructions below describe the former
+standalone runtime.
 
 This migration targets WLAN Pi OS 26.10 DeadEye / Debian 13, Python 3.13,
 TShark 4.4, and the FPMS 1.4.24 menu layout. Utilization v1.0.0 Bookworm remains

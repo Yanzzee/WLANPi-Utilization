@@ -156,7 +156,7 @@ Python; the `core` extra supplies websockets 15.0.1, and `dev` adds pytest.
 
 ## Core capture installation and selection
 
-Core is the `2.2.0rc1` default for new CLI, WebUI and FPMS captures. For a
+Core is the 2.2.0 default for new CLI, WebUI and FPMS captures. For a
 capture outside the Core support contract, select Direct explicitly. See
 [the backend decision and limitations](core-capture-evaluation.md).
 
@@ -179,7 +179,7 @@ environment overrides it. Use `--fpms-backend direct` to save Direct or
 `--capture-backend direct` for one CLI capture. Invalid settings are rejected
 before capture.
 
-For the installed CLI, explicitly pass `--capture-backend core`. Core starts
+To override a saved Direct setting on the CLI, pass `--capture-backend core`. Core starts
 write `Capture backend: core` to stderr/the FPMS journal. Certificate, endpoint
 or getjwt errors appear there; inspect `core_client.txt`, `fpms_backend.json`
 and the backend override in a debug bundle. Core requires an existing `wlanpiN`
@@ -234,15 +234,17 @@ List interfaces known to `iw`:
 iw dev
 ```
 
-The app and live CLI default to `--iface auto`. They inspect the root namespace
-and named namespaces from `ip netns list`, then consider managed or monitor
+The app and live CLI default to `--iface auto`. Core verifies a unique
+`wlanpiN` monitor against its authenticated layout and supported frequencies.
+Direct inspects the root namespace and named namespaces from `ip netns list`,
+then considers managed or monitor
 interfaces whose phy supports monitor mode and the selected frequency. Existing
 monitor interfaces are preferred. If several candidates remain, capture stops
 with their names and asks for an explicit choice. An interface named `wlan0`
 may belong to a radio without monitor support; interface numbering is not a
 capability check.
 
-Use `--iface capture1` to select an interface in the root namespace. For a named
+With Direct, use `--iface capture1` to select an interface in the root namespace. For a named
 namespace, also pass `--netns capture-lab`. Using `--netns capture-lab` with
 automatic discovery restricts the search to that namespace. Capabilities,
 tuning, channel verification, TShark, and survey reads all use that context.
@@ -251,7 +253,8 @@ For example:
 ```bash
 ip netns list
 sudo ip netns exec capture-lab iw dev
-sudo wlanpi-utilization --iface capture1 --netns capture-lab --band 2.4 --channel 1
+sudo wlanpi-utilization --capture-backend direct \
+  --iface capture1 --netns capture-lab --band 2.4 --channel 1
 ```
 
 To configure another front-panel interface, run `sudo systemctl edit wlanpi-fpms`
@@ -260,6 +263,7 @@ and add the following, replacing `capture1` with the chosen interface:
 ```ini
 [Service]
 Environment="WLANPI_UTILIZATION_IFACE=capture1"
+Environment="WLANPI_UTILIZATION_CAPTURE_BACKEND=direct"
 # Include this only when capture1 is in a named namespace:
 Environment="WLANPI_UTILIZATION_NETNS=capture-lab"
 ```
@@ -304,9 +308,10 @@ iw dev wlanpi0 info  # replace with the selected capture interface
 
 The default is fixed at 20 MHz on 2.4 GHz and 80 MHz on 5 GHz and 6 GHz. The
 application does not retune in response to beacon operation fields. If the
-default 80 MHz definition is unsupported or rejected, it warns and retries once
-at 20 MHz. An explicit override undergoes the same capability check and is not
-silently changed:
+default 80 MHz definition is unsupported or rejected, Direct can retry once at
+20 MHz. Core rejects definitions outside its supported mapping. If affected,
+select 20 MHz explicitly or use Direct. An explicit override undergoes
+capability checks:
 
 ```bash
 sudo wlanpi-utilization --iface auto --frequency-mhz 5180 \
@@ -335,8 +340,10 @@ managed footer so it cannot disrupt the curses layout.
 Normal live capture uses a 1024-byte snapshot length. A warning naming the BSSID
 and original length means a larger beacon was truncated and late information
 elements may be unavailable. Interactive CLI mode renders this warning in its
-managed footer so it does not corrupt the screen. Re-run with `--raw-pcapng`
-when a full-length diagnostic capture is needed.
+managed footer so it does not corrupt the screen. For a full-length
+diagnostic capture, rerun with `--raw-pcapng /tmp/utilization-diagnostic.pcapng`.
+Add `--core-diagnostics /tmp/utilization-core.json` for Core transport and radio
+restoration evidence. Both options require the output path.
 
 ## Display remains responsive but a graph has empty recent points
 

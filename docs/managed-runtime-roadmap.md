@@ -7,11 +7,10 @@ normal radio restoration. External WiFi-Beacon-analysis validation remains
 deferred. Direct capture is still the 2.1.0 default.
 
 The release is merged into `main` and tagged `v2.1.0` at `83f25de`; remote refs
-checked October 30, 2026 put `main` at `87b4f85`. Release metadata was 2.1.0;
-development now uses 2.2.0.dev0 for the next phase.
+checked October 30, 2026 put `main` at `87b4f85`. Release metadata was 2.1.0.
 See the [release notes](release-2.1.0.md#final-release-checks) for completed checks.
-The [current roadmap](roadmap.md) governs the next phase: wlanpi-core expansion
-and default support, proposed for 2.2.0.
+See the [2.2.0 release notes](release-2.2.0.md) and
+[current roadmap](roadmap.md) for Core expansion and the default transition.
 
 The baseline descriptions and dated evidence below retain earlier scope,
 defaults, test counts and next steps as history. Later acceptance supersedes

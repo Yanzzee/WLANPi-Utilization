@@ -1,8 +1,8 @@
 # Utilization managed service
 
-The v2.1.0 service gives web, CLI and FPMS consumers one capture owner
+The managed service gives web, CLI and FPMS consumers one capture owner
 and the same analyzer publications. Managed mode is the default for new FPMS
-installs; saved explicit standalone settings are preserved. In `2.2.0rc1`,
+installs; saved explicit standalone settings are preserved. In 2.2.0,
 new captures default to Core and honor saved backend choices. The preferred
 commands and every app title use
 **Utilization**. `wlanpi-beacon-live` and `beacon-live` remain executable
@@ -125,22 +125,11 @@ broker and web services keep running; the session ID and final graphs remain
 visible with phase `stopped` and logging inactive. Leaving a managed display
 with Left only detaches it and is a different operation.
 
-An October 20 fix wraps Stop Session and Open Running Session in plain function
-callbacks. The pinned FPMS dispatcher tests `types.FunctionType` and silently
-ignores bound methods; those two menu entries previously registered bound
-methods. Regression tests now execute the native dispatcher gate and confirm
-real broker owner-stop, log closure, retained history and a cleanup marker.
-The marker is synthetic; physical Pi radio restoration still needs device
-verification. Older installations may show the previous **Stop Capture** label.
-Update the checkout and reinstall the adapter to receive the fix:
-
-```bash
-sudo ./scripts/install_wlanpi_fpms.sh --fpms-runtime managed --with-web
-```
-
-This application installer restarts the broker and FPMS, ending an active
-capture through normal shutdown. The web launcher/proxy does not need to be
-removed or reinstalled for this callback fix.
+The FPMS callbacks support its native dispatcher. If an older installation
+still shows **Stop Capture** or loses its Apps entry after a package update,
+update the checkout and rerun the standard installer. The installer restarts
+the broker and FPMS, so stop the active capture first. See the
+[device matrix](core-device-matrix.md) for radio restoration results.
 
 Foreground capture stops on exit; managed attachment only detaches. Select
 `--fpms-runtime standalone` to
@@ -249,7 +238,7 @@ backend, band/width, revision, and diagnostic bundle. Check:
    session ID/history persist. Stop
    capture through FPMS and CLI; verify owner exit and physical radio restoration.
 4. Test SIGTERM/service restart, startup failure, source EOF, unavailable
-   socket, optional Core owner shutdown, and low disk using the existing safe
+   socket, Core owner shutdown, and low disk using the existing safe
    test procedures. Verify cleanup and error/status evidence.
 5. Compare managed versus standalone under controlled high utilization. Record
    capture/decoder drops, publication lag, CPU/RAM, retry totals, and survey
