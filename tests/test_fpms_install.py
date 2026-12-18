@@ -34,13 +34,25 @@ def snapshot(package: Path) -> dict[str, tuple[bytes, int]]:
     }
 
 
-def test_trixie_install_adds_one_app_and_is_idempotent(package: Path) -> None:
+@pytest.mark.parametrize("upgraded_layout", [False, True])
+def test_trixie_install_adds_one_app_and_is_idempotent(package: Path, upgraded_layout: bool) -> None:
     original = snapshot(package)
+    if upgraded_layout:
+        patcher.install_fpms(package, ADAPTER)
+        # FPMS 1.4.26 and 1.4.28 replace the packaged sources, leaving the
+        # separately installed Utilization adapter and backups in place.
+        fpms_text = original["fpms.py"][0].decode().replace(
+            "from .modules.apps.scanner import *", "from .modules.apps.scanner import Scanner"
+        ).replace("    # update menu options data structure if we're in non-classic mode\n", "")
+        (package / "fpms.py").write_text(fpms_text)
+        (package / "modules/nav/buttons.py").write_bytes(original["modules/nav/buttons.py"][0])
     patcher.install_fpms(package, ADAPTER)
     installed = snapshot(package)
     patcher.install_fpms(package, ADAPTER)
     assert snapshot(package) == installed
     assert installed["modules/apps/channel_utilization.py"][0] == ADAPTER.read_bytes()
+    assert installed["modules/apps/channel_utilization_policy.py"][0] == (
+        ADAPTER.parents[2] / 'beacon_live/capture_policy.py').read_bytes()
     for source in ("fpms.py", "modules/nav/buttons.py"):
         assert installed[source + ".beacon-live.bak"] == original[source]
 
@@ -76,6 +88,17 @@ def test_trixie_install_adds_one_app_and_is_idempotent(package: Path) -> None:
     assert callable(namespace["g_vars"]["channel_utilization_toggle_orientation"])
 
 
+def test_installed_fpms_policy_imports_without_the_application_environment(package):
+    import sys
+    patcher.install_fpms(package, ADAPTER)
+    subprocess.run([sys.executable, '-I', '-c',
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from fpms.modules.apps import channel_utilization as app; "
+        "assert 'beacon_live' not in sys.modules; "
+        "assert app.resolve_capture_backend('core') == 'core'", str(package.parent)],
+        check=True, capture_output=True, text=True)
+
+
 def test_backend_selection_is_persistent_and_preserves_other_configuration(package, tmp_path):
     config = tmp_path / 'settings/fpms.json'
     config.parent.mkdir()
@@ -88,14 +111,18 @@ def test_backend_selection_is_persistent_and_preserves_other_configuration(packa
     assert json.loads(config.read_text())['capture_backend'] == 'direct'
 
 
-def test_managed_runtime_selection_preserves_backend_and_survives_reinstall(package, tmp_path):
+@pytest.mark.parametrize("backend", [None, "core", "direct"])
+def test_managed_runtime_selection_preserves_backend_and_survives_reinstall(package, tmp_path, backend):
+    from beacon_live.capture_policy import resolve_capture_backend
+
     config = tmp_path / "fpms.json"
-    config.write_text('{"capture_backend":"core","other_setting":42}')
-    patcher.install_fpms(package, ADAPTER, runtime_mode="managed", backend_config=config)
-    expected = {"runtime_mode": "managed", "capture_backend": "core", "other_setting": 42}
-    assert json.loads(config.read_text()) == expected
-    patcher.install_fpms(package, ADAPTER, backend_config=config)
-    assert json.loads(config.read_text()) == expected
+    saved = {"capture_backend": backend, "other_setting": 42} if backend else {}
+    if saved:
+        config.write_text(json.dumps(saved))
+    for _ in range(2):
+        patcher.install_fpms(package, ADAPTER, runtime_mode="managed", backend_config=config)
+        assert json.loads(config.read_text()) == saved | {"runtime_mode": "managed"}
+        assert resolve_capture_backend(config_path=config, environ={}) == (backend or "core")
 
 
 @pytest.mark.parametrize('previous', [None, b'{"capture_backend":"direct"}\n'])
@@ -256,11 +283,11 @@ def test_validation_failure_leaves_every_file_unchanged(package: Path, tmp_path:
         elif failure == "dispatcher":
             text = text.replace("def menu_down(", "def renamed_menu_down(")
         elif failure == "import":
-            text = text.replace("from .modules.apps.scanner import *", "# scanner removed")
+            text = text.replace("from .modules.nav.buttons import Button", "# Button import removed")
         elif failure == "rotation":
             text = text.replace("def toggle_display_orientation(", "def renamed_orientation(")
         else:
-            text = text.replace("# update menu options data structure if we're in non-classic mode", "# menu restructured")
+            text = text.replace('"name": "Apps"', '"name": "Other"')
         path.write_text(text)
     before = snapshot(package)
     with pytest.raises((patcher.FPMSInstallError, SyntaxError)):

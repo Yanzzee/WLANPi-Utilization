@@ -85,7 +85,7 @@ def test_multiple_late_and_slow_consumers_share_original_metrics_and_history():
     assert runtime.run(LiveSessionConfig()) == 0
     final = runtime.subscribe().read()
     assert len(calls) == 1
-    assert calls[0]["capture_backend"] == "direct"
+    assert calls[0]["capture_backend"] == "core"
     assert final.snapshot is snapshot
     assert final.completed_stats == rows
     assert final.phase is SessionPhase.STOPPED

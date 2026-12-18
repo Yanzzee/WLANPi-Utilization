@@ -1,9 +1,9 @@
 # Development Guide
 
-Package metadata is aligned at `2.1.0` for this release. Follow the
-[release checks](release-2.1.0.md#final-release-checks)
-and [managed runtime roadmap](managed-runtime-roadmap.md) for scope/evidence.
-External WiFi-Beacon-analysis validation is deferred and does not block 2.1.0.
+This checkout targets release 2.2.0. The [current roadmap](roadmap.md) records
+Core expansion, the default transition and follow-up work. Use the
+[publication checklist](release-2.2.0.md#publication-checklist) for the final
+checks and distribution build.
 
 This guide is for contributors and future Codex runs. Read
 [AGENTS.md](../AGENTS.md) and [architecture.md](architecture.md) before changing
@@ -112,13 +112,17 @@ environment.
 The FPMS installer installs Core runtime wheels in the app venv without building
 the application package; `--wheel-dir` supports offline runtime installation.
 Copied CLI entrypoints have a main guard so Core's spawn worker can import them
-without relaunching capture. The FPMS backend choice is independent of the
-standard CLI's direct default; see [Core installed-path testing](core-capture-evaluation.md#test-the-installed-core-path).
-Direct capture remains the recommended CLI/FPMS default. Core is an optional
-integration path, and passing its tests does not schedule a default migration.
-Use Core's device information/control APIs where they simplify integration;
-subscription and broader Core acceptance are separate follow-ups. See
-[the backend decision](core-capture-evaluation.md).
+without relaunching capture. Backend resolution is shared across CLI, web,
+managed sessions and FPMS: explicit request, process environment, saved
+`capture_backend` in `/etc/wlanpi-beacon-live/fpms.json`, then Core. The installer
+copies the standard-library-only `capture_policy.py` beside the FPMS adapter as
+`channel_utilization_policy.py`, within the same validation/rollback transaction.
+FPMS does not import the app/analyzer in its interpreter. Runtime mode stays an
+FPMS-specific setting. See [Core installed-path testing](core-capture-evaluation.md#test-the-installed-core-path).
+The [roadmap](roadmap.md) tracks release-candidate acceptance and external-stream
+subscription as a follow-up. Keep the local radio guard until equivalent Core
+services exist. The [Core evaluation](core-capture-evaluation.md) records the
+backend and pinned upstream gaps.
 
 ## Repository map
 
@@ -137,6 +141,7 @@ subscription and broader Core acceptance are separate follow-ups. See
 | `beacon_live/live.py` | Live hardware boundary and runtime loop. |
 | `beacon_live/channel.py` | Pure channel-operation parsing, capability, and coverage policy. |
 | `beacon_live/capture_target.py` | Read-only interface discovery and namespace context for hardware commands. |
+| `beacon_live/capture_policy.py` | Shared backend precedence and Core representability limits; copied standalone into FPMS. |
 | `beacon_live/radio_session.py` | Radio locking, active-user checks, saved interface state, and restoration. |
 | `beacon_live/log_writer.py` | Log formats, logging service, disk safety, rollover. |
 | `beacon_live/survey.py` | Optional local survey parsing/calculation. |
@@ -165,6 +170,29 @@ See [architecture.md](architecture.md) for the complete invariants and phase
 history.
 
 ## Test strategy
+
+The GitHub workflow `.github/workflows/ci.yml` runs the complete hardware-free
+baseline in Debian Trixie with Python 3.13, TShark, Nginx, OpenSSL and Node. It
+installs `.[dev,web,core]` in a venv, checks actual TShark fixture decoding, runs
+all pytest cases and simulated-DOM frontend checks, and uploads environment
+versions, JUnit results and synthetic UI fixtures. It needs no WLAN hardware,
+Core server or credentials. Core transport tests use a loopback mock server.
+
+Run the same gate locally in an isolated environment with those tools installed:
+
+```bash
+python scripts/run_ci.py
+```
+
+The gate requires TShark 4.4+, the pinned websockets 15.0.1, Nginx with TLS and
+`http_auth_request`, OpenSSL and Node. Existing `WLANPI_TEST_TSHARK` and
+`UTILIZATION_TEST_NGINX` overrides select tools outside PATH. Any skipped pytest
+case fails this CI gate, including missing required modules or fewer than the
+four Core transport cases. Ordinary developer pytest retains optional skips.
+Results default to ignored `build/ci`; `--output DIRECTORY` selects another
+location. Frontend checks validate logic, not rendered-browser layout. See the
+[Core support contract](core-support.md) and [physical acceptance matrix](core-device-matrix.md)
+for the distinction between host and installed-device evidence.
 
 Run the full suite before handing off a behavior change:
 
@@ -266,6 +294,13 @@ See [logging.md](logging.md) for the public contract.
 ## Documentation ownership
 
 - `README.md`: concise user overview, installation, operation.
+- `docs/roadmap.md`: current status, next-phase decisions and acceptance gates.
+- `docs/release-2.2.0.md`: changes, upgrade instructions and publication checklist.
+- `docs/managed-runtime-roadmap.md`: completed 2.1.0 plan and dated evidence.
+- `docs/trixie-roadmap.md`: completed Trixie migration and dated evidence.
+- `docs/core-capture-evaluation.md`: Core integration details and pinned findings.
+- `docs/core-support.md`: declared Core contract and reviewed revisions.
+- `docs/core-device-matrix.md`: physical evidence, pending cases and run records.
 - `docs/architecture.md`: source-of-truth constraints and phase history.
 - `docs/screens.md`: metric and selection reference.
 - `docs/logging.md`: logging contract and safety policy.

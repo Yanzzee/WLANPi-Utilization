@@ -6,12 +6,11 @@ existing login, session revocation, idle expiry and maximum session age.
 Utilization remains a separate backend and managed capture consumer; no custom
 Core endpoint or additional analyzer is introduced.
 
-Implementation and local regression checks are complete. On October 20 the
-user confirmed Pi 4 Apps access, login/logout/expiry, existing-session attachment,
-and web-page availability after reboot/relogin. Remaining release/device checks
-below include failure recovery, download authorization and capture-idle startup.
-Use the [2.1.0 final checks](release-2.1.0.md#final-release-checks) for the bounded
-release pass; the longer matrix below supports troubleshooting and wider coverage.
+2.2.0 supports the reviewed WebUI 1.21.18-1 package and restores a missing Apps
+card when the protected route survives an upgrade. Prior Pi 4 testing confirmed
+Apps access, login/logout/expiry, existing-session attachment and page
+availability after reboot/relogin. See the
+[release notes](release-2.2.0.md) and the installed Pi checklist below.
 
 ## Install on the Pi
 
@@ -25,10 +24,10 @@ sudo ./scripts/install_wlanpi_fpms.sh
 This installs CLI/FPMS, the managed broker, web dependencies, Apps card, protected
 route and web service. It first validates the supported platform without writes,
 then installs application components and applies protected web integration.
-Saved backend/runtime choices are preserved; new FPMS installs default to managed
-direct capture. `--with-web` remains accepted for older instructions. Explicit
-`--without-web` skips web dependencies and integration without removing an
-existing route.
+Saved backend/runtime choices are preserved. New FPMS installs default to
+managed mode and Core capture in 2.2.0. `--with-web` remains accepted for
+older instructions. `--without-web` skips web dependencies and integration
+while retaining an existing route.
 
 The application installer restarts the capture broker and FPMS. Stop any
 active capture normally before this application update. If a manual
@@ -44,11 +43,12 @@ sudo python3 scripts/install_web_integration.py
 ```
 
 `--check` reads files and prepares the proposal without writing files or
-operating services. Installation also checks the app dependencies, existing
-Nginx syntax, the `www-data` Nginx worker identity and WebUI graceful-reload
-support before changing files. An unsupported platform revision stops with an
-error; collect `sudo python3 scripts/pi_web_preflight.py` for review rather
-than editing the authentication checks.
+operating services. The web-only installer also updates an existing Apps card,
+including its icon, without interrupting capture. Installation checks the app
+dependencies, Nginx syntax, the `www-data` Nginx worker identity and WebUI
+graceful-reload support before changing files. If an unsupported platform
+revision stops the install, collect `sudo python3 scripts/pi_web_preflight.py`
+for review.
 
 From another computer on the same reachable network, open
 `https://wlanpi-r5.local/`, sign in normally, and choose **Apps → Utilization**.
@@ -57,8 +57,10 @@ hostname or IP address as appropriate. This uses the platform's existing TLS
 certificate and requires no SSH tunnel. An on-device browser can use the same
 application through the Pi's HTTPS address.
 
-The integration installer starts/enables `wlanpi-utilization-web.service` and
-gracefully reloads WebUI and Nginx. It does not stop/restart the capture broker,
+The integration installer starts/enables `wlanpi-utilization-web.service` as needed
+and gracefully reloads WebUI or Nginx when their files change. The full installer
+also restarts the Utilization web service to load the updated Python package.
+The web integration step does not stop/restart the capture broker,
 FPMS or an active capture, and never retunes the radio. Its web unit can start
 the broker if it is absent; the broker stays idle until an explicit capture
 start. Reinstallation updates the managed route/card without duplicating them
@@ -86,6 +88,21 @@ hashes match the user's Pi preflight. Both the supplied Pi `app.py` hash and
 reviewed upstream `2b112f5a739e4647de4f5fd48948cd16e4d07d94` are accepted,
 with additional AST checks on the session-freshness and login gates. A later
 WebUI package upgrade may require review before reapplying this integration.
+
+WebUI **1.21.18-1** is supported using the auth module, app hooks, and packaged
+site reviewed at [326279c](https://github.com/WLAN-Pi/wlanpi-webui/tree/326279c3e3bebe94810b23c93b3f98e96fafd107).
+Utilization stays on the main HTTPS site and uses its internal `/auth/check`.
+That check runs the WebUI's existing session registry, expiry and new account
+revalidation logic. The Grafana and LibreSpeed listeners are left to the
+packaged site.
+
+If the upgraded package removes only the Apps card, rerun
+`sudo ./scripts/install_wlanpi_fpms.sh`. The web integration step restores the
+card and reloads WebUI. It reuses the existing managed route and private token
+when they match the install plan. Both the reviewed previous and 1.21.18-1 site
+configs are accepted, including when Debian retains the previous conffile.
+To check the repair on the Pi, sign in normally and select **Apps → Utilization**.
+The Launch button should open `/utilization/` on the same HTTPS origin.
 
 ### Apps card and route missing after an OS update
 

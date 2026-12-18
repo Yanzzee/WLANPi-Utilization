@@ -20,7 +20,8 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from beacon_live.capture_target import CaptureTarget
-from beacon_live.channel import ChannelDefinition, ChannelWidth
+from beacon_live.channel import ChannelDefinition, ChannelWidth, parse_iw_interface_channel
+from beacon_live.capture_policy import core_interface_supported, validate_core_geometry
 
 DEFAULT_CORE_URL = 'wss://localhost:31415/api/v1/streaming/capture'
 DEFAULT_CORE_CERT = Path('/etc/nginx/ssl/self-signed-wlanpi.cert')
@@ -58,28 +59,14 @@ def validate_core_request(request: CoreRequest) -> None:
             or parsed.path != '/api/v1/streaming/capture' or parsed.query or parsed.fragment
             or parsed.username or parsed.password):
         raise CoreCaptureError('Core prototype requires the local capture endpoint without URL credentials')
-    if not re.fullmatch(r'wlanpi[0-9]{1,3}', request.target.interface):
+    if not core_interface_supported(request.target.interface):
         raise CoreCaptureError('Core capture requires an existing wlanpiN monitor interface')
     definition = request.definition
-    if definition.width not in {ChannelWidth.MHZ20, ChannelWidth.MHZ80}:
-        raise CoreCaptureError('Core owner prototype supports 20 and 80 MHz only')
-    if definition.puncturing_bitmap or definition.center_frequency2_mhz is not None:
-        raise CoreCaptureError('Core owner prototype does not accept punctured or split channel definitions')
-    freq = definition.primary_frequency_mhz
-    center = freq
-    if definition.width is ChannelWidth.MHZ80:
-        # Explicitly represent the shipped API's supported mappings. This is a
-        # client acceptance boundary, not a replacement tune implementation.
-        if 5180 <= freq <= 5720 and (freq - 5180) % 20 == 0:
-            center = 5210 + ((freq - 5180) // 80) * 80
-        elif freq in {5745, 5825}:
-            center = freq + 30
-        elif 5955 <= freq <= 7055 and (freq - 5955) % 20 == 0:
-            center = 5985 + ((freq - 5955) // 80) * 80
-        else:
-            raise CoreCaptureError(f'Core 2.4.8 has no supported 80 MHz mapping for primary {freq} MHz; use an explicit 20 MHz request')
-    if center != definition.center_frequency1_mhz:
-        raise CoreCaptureError('Requested center cannot be represented by the shipped Core capture API')
+    try:
+        validate_core_geometry(definition.primary_frequency_mhz, definition.width.value,
+            definition.center_frequency1_mhz, definition.center_frequency2_mhz, definition.puncturing_bitmap)
+    except ValueError as exc:
+        raise CoreCaptureError(str(exc)) from exc
 
 
 def check_core_dependency() -> None:
@@ -96,7 +83,9 @@ def _tls_context(request: CoreRequest):
         raise CoreCaptureError(f'Cannot load Core certificate {request.ca_cert}; check the Core installation') from exc
 
 
-def validate_core_layout(layout: dict, target: CaptureTarget) -> None:
+def validate_core_layout(layout: dict, target: CaptureTarget) -> dict:
+    if not isinstance(layout, dict):
+        raise CoreCaptureError('Invalid Core source layout')
     matches = []
     for namespace, interfaces in layout.items():
         if not isinstance(interfaces, dict) or 'error' in interfaces:
@@ -108,6 +97,16 @@ def validate_core_layout(layout: dict, target: CaptureTarget) -> None:
         raise CoreCaptureError('Core source is missing, ambiguous, or in a different namespace')
     if (matches[0][1].get('type') or matches[0][1].get('mode')) != 'monitor':
         raise CoreCaptureError('Core source must already be a monitor interface')
+    return matches[0][1]
+
+
+def core_actual_definition(layout, target):
+    info = validate_core_layout(layout, target)
+    channel = info.get('channel')
+    if not isinstance(channel, str) or not channel.strip():
+        return None
+    # Core's iw parser stores the value after the "channel" key.
+    return parse_iw_interface_channel(channel if channel.lstrip().startswith('channel ') else 'channel ' + channel)
 
 
 def validate_started(data: dict, request: CoreRequest) -> None:
@@ -118,9 +117,9 @@ def validate_started(data: dict, request: CoreRequest) -> None:
         raise CoreCaptureError('Core started a session whose source or configuration differs from the request')
 
 
-def _get_token() -> str:
+def _get_token(identity='wlanpi-utilization-owner') -> str:
     try:
-        result = subprocess.run(['getjwt', 'wlanpi-utilization-owner', '--no-color'],
+        result = subprocess.run(['getjwt', identity, '--no-color'],
                                 capture_output=True, text=True, check=False, timeout=15)
         token = json.loads(result.stdout).get('access_token') if result.returncode == 0 else None
     except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired) as exc:
@@ -234,7 +233,11 @@ async def run_owner(ws, token: str, request: CoreRequest, *, layout_reader, send
         early: list[bytes] = []
         started = await _wait_event(ws, 'CAPTURE_STARTED', early=early)
         validate_started(started, request)
-        send_status({'phase': 'started', 'session_id': started['session_id'], 'config': started['config']})
+        actual = core_actual_definition(await layout_reader(), request.target)
+        if actual is not None and not actual.same_tuning(request.definition):
+            raise CoreCaptureError('Core actual tuning differs from the request; capture stopped')
+        send_status({'phase': 'started', 'session_id': started['session_id'], 'config': started['config'],
+                     'actual_definition': actual})
         stop_requested = False
 
         async def receive():
@@ -295,6 +298,83 @@ async def run_owner(ws, token: str, request: CoreRequest, *, layout_reader, send
             except Exception:
                 pass
         send_status({'phase': 'stopped', 'attempted': attempted, 'confirmed': stopped or not attempted})
+
+
+def select_core_target(layout, frequencies, frequency, namespace=None):
+    """Choose only a unique existing Core monitor with reported frequency support."""
+    if not isinstance(layout, dict) or not isinstance(frequencies, dict):
+        raise CoreCaptureError('Invalid Core discovery metadata')
+    candidates = []
+    for context, interfaces in layout.items():
+        if not isinstance(interfaces, dict) or 'error' in interfaces:
+            raise CoreCaptureError('Core discovery has an unreadable namespace; source identity is unverified')
+        for name, info in interfaces.items():
+            if not isinstance(info, dict) or not core_interface_supported(name, info.get('type') or info.get('mode')):
+                continue
+            target = CaptureTarget(name, None if context == 'root' else context)
+            if namespace is not None and target.namespace != namespace:
+                continue
+            reported = frequencies.get(name)
+            if not isinstance(reported, list) or frequency not in reported:
+                continue
+            validate_core_layout(layout, target)
+            candidates.append(target)
+    if len(candidates) != 1:
+        choices = ', '.join(sorted(target.label for target in candidates))
+        raise CoreCaptureError(f'Core discovery requires one compatible wlanpiN monitor at {frequency} MHz; '
+                               f'found {choices or "none"}. Select --iface/--netns or check Core and adapter support')
+    return candidates[0]
+
+
+def _discovery_worker(connection, frequency, namespace, request):
+    """No JWT/TLS/socket objects enter the parent or subsequent analyzer worker."""
+    async def discover():
+        import websockets
+        context = _tls_context(request)
+        token = await asyncio.to_thread(_get_token, 'wlanpi-utilization-discovery')
+        async with websockets.connect(request.url, ssl=context, open_timeout=10, close_timeout=2,
+                                      max_size=2 * 1024 * 1024) as ws:
+            await ws.send(json.dumps({'command': 'auth', 'token': token}))
+            await _wait_event(ws, 'AUTH_OK')
+            layout = await asyncio.to_thread(_get_layout, request, token, context)
+            await ws.send(json.dumps({'command': 'get_supported_frequencies'}))
+            frequencies = await _wait_event(ws, 'SUPPORTED_FREQUENCIES')
+            return select_core_target(layout, frequencies, frequency, namespace)
+    try:
+        connection.send({'target': asyncio.run(discover())})
+    except Exception as exc:
+        connection.send({'error': str(exc) if isinstance(exc, CoreCaptureError)
+                         else f'Core discovery failed ({type(exc).__name__}); check service/TLS'})
+    finally:
+        connection.close()
+
+
+def discover_core_target(frequency, *, namespace=None, url=DEFAULT_CORE_URL, ca_cert=DEFAULT_CORE_CERT):
+    check_core_dependency()
+    request = CoreRequest(CaptureTarget('wlanpi0'), ChannelDefinition(2412), url=url, ca_cert=ca_cert)
+    validate_core_request(request)
+    context = multiprocessing.get_context('spawn')
+    parent, child = context.Pipe(duplex=False)
+    worker = context.Process(target=_discovery_worker, args=(child, frequency, namespace, request), daemon=True)
+    try:
+        worker.start()
+        child.close()
+        if not parent.poll(45):
+            raise CoreCaptureError('Core discovery timed out')
+        result = parent.recv()
+        if 'error' in result:
+            raise CoreCaptureError(result['error'])
+        return result['target']
+    except EOFError as exc:
+        raise CoreCaptureError('Core discovery ended before source validation') from exc
+    finally:
+        child.close()
+        parent.close()
+        if worker.pid is not None:
+            worker.join(3)
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(2)
 
 
 def _transport_worker(connection, descriptor, request: CoreRequest, parent_pid: int) -> None:
@@ -378,6 +458,7 @@ class CoreCaptureProcess:
         self.stdout, self.stderr = decoder.stdout, decoder.stderr
         self.request = request
         self.session_id = None
+        self.actual_definition = None
         self.capture_error = ''
         self.stop_confirmed = False
         self.attempted = False
@@ -445,6 +526,7 @@ class CoreCaptureProcess:
             raise CoreCaptureError(self.capture_error or 'Core transport closed before capture start') from exc
         event = self.wait_phase('started')
         self.session_id = event['session_id']
+        self.actual_definition = event.get('actual_definition')
         logging.getLogger(__name__).info('Core capture owner: %s (%s)', self.session_id, self.request.target.label)
 
     def poll(self):

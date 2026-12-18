@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WLAN Pi{% endblock %}</title>
+  <meta name="author" content="josh@joshschmelzle.com">
+  <meta name="description" content="Tools for Wireless LAN Professionals">
+  <meta name="theme-color" content="#f8f8f8">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="icon" type="image/png" sizes="192x192"
+    href="{{ url_for('static', filename='img/android-chrome-192x192.png') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32x32.png') }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='img/favicon-16x16.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='img/site.webmanifest') }}">
+  <!--App JS (theme must apply before the stylesheets to avoid a flash)-->
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <!--UIkit CSS-->
+  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/uikit.min.css') }}">
+  <!--App CSS-->
+  <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/app.css') }}">
+  <!--UIkit JS-->
+  <script src="{{ url_for('static', filename='js/uikit.min.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/uikit-icons.min.js') }}" defer></script>
+</head>
+<body class="bg-page uk-height-viewport">
+  <main class="uk-flex uk-flex-center uk-flex-middle uk-height-viewport uk-padding">
+    <div class="uk-card uk-card-default auth-card auth-shell">
+      <div class="auth-head">
+        <img class="auth-logo" src="{{ url_for('static', filename='img/wlanpi-sticker.png') }}" alt="WLAN Pi" width="128" height="50">
+        <h1 class="auth-title">{% block heading %}{% endblock %}</h1>
+        {% set subtitle %}{% block subtitle %}{% endblock %}{% endset %}
+        {% if subtitle %}<p class="auth-subtitle">{{ subtitle }}</p>{% endif %}
+      </div>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

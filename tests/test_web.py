@@ -159,7 +159,11 @@ def test_page_bootstraps_the_running_publication_and_preserves_data_without_a_co
     assert data["publication"]["phase"] == "running"
     assert data["publication"]["snapshot"]["current"]["retry_percent"] == .25
     assert not service.controls
-    assert page.index('id="composition-title"') < page.index('On this channel')
+    assert page.index('id="composition-title"') < page.index('id="composition-counts"') < page.index('id="metrics-title"')
+    session = page.split('aria-label="Capture session">', 1)[1].split('</section>', 1)[0]
+    assert session.index('id="session-detail"') < session.index('id="capture-health"')
+    assert re.search(r'id="capture-health".*?<p><span id="updated".*? · .*?id="sample-time"', session, re.S)
+    assert 'id="capture-age"' not in session
     assert 'data-sort="latest_ap_name"' in page
     assert 'id="session-toggle"' in page and "Stop capture" not in page
     assert 'id="stop"' not in page and 'id="new-session"' not in page
@@ -244,7 +248,8 @@ def test_channel_choices_and_server_validation_use_primary_band_grid(web):
         assert response.status_code == 400
     assert not service.controls
     for band, channel in (("2.4", "14"), ("5", "177"), ("6", "233")):
-        assert client.post("/utilization/api/session/start", json={"band": band, "channel": channel}, headers=headers).status_code == 202
+        assert client.post("/utilization/api/session/start", json={
+            "band": band, "channel": channel, "channel_width": "20"}, headers=headers).status_code == 202
 
 
 def test_capture_quality_preserves_owner_counts_and_reports_server_time(web):
@@ -266,7 +271,7 @@ def test_status_preserves_null_zero_gap_and_sub_one_retry_percent(web):
     base = service.publication.snapshot
     zero = replace(base.current, second=1000, retry_percent=0.0)
     small = replace(base.current, second=1001, retry_percent=0.25)
-    gap = replace(base.current, second=1002, sample_available=False)
+    gap = replace(base.current, second=1002, retry_percent=99.0, sample_available=False)
     snapshot = replace(base, generated_at=1003.0, current=small, history=(zero, small, gap))
     service.publication = replace(service.publication, snapshot=snapshot, completed_stats=(zero, small))
     app.extensions["utilization_reader"].deadline = 0
@@ -278,6 +283,9 @@ def test_status_preserves_null_zero_gap_and_sub_one_retry_percent(web):
     assert len(value["publication"]["completed_stats"]) == 2
     retry = next(screen for screen in value["screens"] if screen["screen_id"] == "retry")
     assert "<1%" in retry["summary"]
+    assert retry["history_maximum"] == 0.25
+    assert retry["history_statistics"] == {"minimum": 0.0, "average": 0.125, "maximum": 0.25}
+    assert retry["graph_points"][-1]["display_value"] is None
     assert "closed_logs" not in value["publication"]
     assert "logging_control_path" not in value["publication"]["config"]
 
@@ -291,7 +299,7 @@ def test_start_validates_configuration_without_exposing_paths(web, tmp_path):
     operation, values = service.controls[-1]
     assert operation == "start"
     config = values["config"]
-    assert config.capture_backend == "direct"
+    assert config.capture_backend == "core"
     assert config.channel_width is ChannelWidth.MHZ80
     assert config.stats_csv.parent == tmp_path
     assert config.beacons_jsonl.parent == tmp_path
@@ -317,6 +325,39 @@ def test_interfaces_are_cached_read_only_and_preserve_partial_inventory(tmp_path
     assert client.get("/utilization/api/interfaces").json == expected
     assert reads == [True]
     assert not service.controls and service.reads == 0
+
+
+def test_core_start_rejects_unsupported_setup_before_submitting_to_broker(web):
+    service, _, client, headers = web
+    for changed in ({"channel":"153"}, {"channel_width":"160", "center_frequency1_mhz":5250},
+                    {"iface":"mon0"}):
+        body = {"band":"5", "channel":"36", "capture_backend":"core"} | changed
+        assert client.post('/utilization/api/session/start', json=body, headers=headers).status_code == 400
+    assert not service.controls
+    assert client.post('/utilization/api/session/start', headers=headers, json={
+        "band":"5", "channel":"153", "channel_width":"20", "capture_backend":"core"}).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'core'
+
+
+def test_web_defaults_follow_shared_settings_and_explicit_request_wins(web, tmp_path, monkeypatch):
+    from beacon_live import capture_policy as policy
+    service, _, client, headers = web
+    path = tmp_path / 'settings.json'
+    monkeypatch.setattr(policy, 'BACKEND_CONFIG', path)
+    monkeypatch.delenv(policy.BACKEND_ENV, raising=False)
+    checkbox = b'<input id="direct-capture" type="checkbox"'
+    assert checkbox + b'>' in client.get('/utilization/').data
+    assert client.post('/utilization/api/session/start', json={'band':'2.4','channel':'1'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'core'
+    assert client.post('/utilization/api/session/start', json={
+        'band':'2.4','channel':'1','capture_backend':'direct'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'direct'
+    path.write_text('{"capture_backend":"direct"}')
+    assert checkbox + b' checked>' in client.get('/utilization/').data
+    assert client.post('/utilization/api/session/start', json={'band':'2.4','channel':'1'}, headers=headers).status_code == 202
+    assert service.controls[-1][1]['config'].capture_backend == 'direct'
+    path.write_text('bad JSON')
+    assert client.get('/utilization/').status_code == 503
 
 
 def test_actual_capture_target_is_published_without_replacing_requested_auto_config(web):

@@ -19,6 +19,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
+try:
+    from .channel_utilization_policy import resolve_capture_backend, core_default_primary_supported
+except ImportError:
+    # Source-checkout tests; installed FPMS receives the standalone policy copy.
+    from beacon_live.capture_policy import resolve_capture_backend, core_default_primary_supported
+
 EXECUTABLE = "/opt/wlanpi-beacon-live/bin/wlanpi-utilization"
 FRAME_PATH = Path("/run/wlanpi-beacon-live/display.ppm")
 LOG_DIR = Path("/var/log/wlanpi-beacon-live")
@@ -77,20 +83,11 @@ _6_GHZ_PSC_CHANNELS = tuple(range(5, 230, 16))
 
 def configured_capture_backend() -> str:
     """Choose the FPMS provider; malformed configuration must not select direct."""
-    backend = os.environ.get("WLANPI_UTILIZATION_CAPTURE_BACKEND")
-    if backend is None:
-        try:
-            settings = json.loads(BACKEND_CONFIG.read_text(encoding="utf-8"))
-            backend = settings.get("capture_backend", "direct")
-        except FileNotFoundError:
-            backend = "direct"
-        except (OSError, ValueError, AttributeError) as error:
-            LOGGER.error("Cannot read Utilization backend configuration %s: %s", BACKEND_CONFIG, error)
-            return "invalid"
-    if not isinstance(backend, str) or backend not in {"core", "direct"}:
-        LOGGER.error("Invalid Utilization capture backend in %s or environment", BACKEND_CONFIG)
+    try:
+        return resolve_capture_backend(config_path=BACKEND_CONFIG)
+    except ValueError as error:
+        LOGGER.error("%s", error)
         return "invalid"  # CLI rejects this before touching the radio.
-    return backend
 
 
 def _capture_stop_timeout(command: list[str]) -> int:
@@ -317,6 +314,8 @@ def _band_menu(
     actions: list[dict[str, object]] = []
     for channel in channels:
         frequency = _frequency_mhz(band, channel)
+        if configured_capture_backend() == "core" and not core_default_primary_supported(frequency):
+            continue
         prefix = "PSC" if mark_psc and channel in _6_GHZ_PSC_CHANNELS else "Ch"
         actions.append(
             {

@@ -6,6 +6,7 @@ Overlapping 320 MHz geometry and nonadjacent 80+80 segments:
 https://github.com/torvalds/linux/blob/v6.12/net/wireless/chan.c
 """
 from beacon_live.channel import PRIMARY_CHANNELS
+from beacon_live.capture_policy import core_center_frequency
 
 WIDTHS = {
     "2.4": ("20", "40"),
@@ -60,10 +61,12 @@ def validate_selection(band, primary, width, center1, center2):
         raise ValueError("A second center is valid only for 80+80 MHz")
 
 
-def web_channel_plan():
+def web_channel_plan(backend="direct"):
     from beacon_live.live import default_channel_definition
     result = {}
     for band, widths in WIDTHS.items():
+        if backend == "core":
+            widths = ("20",) if band == "2.4" else ("20", "80")
         defaults = {}
         for channel in PRIMARY_CHANNELS[band]:
             definition = default_channel_definition(primary_frequency_mhz=frequency(band, channel), band=band)
@@ -74,6 +77,12 @@ def web_channel_plan():
             entries = []
             for primary in PRIMARY_CHANNELS[band]:
                 centers = center_choices(band, primary, width or default_width)
+                if backend == "core":
+                    try:
+                        center = core_center_frequency(frequency(band, primary), width or default_width)
+                        centers = tuple(c for c in centers if c == center)
+                    except ValueError:
+                        centers = ()
                 if not centers:
                     continue
                 label = f"{primary}" + (" (PSC)" if band == "6" and (primary - 5) % 16 == 0 else "")

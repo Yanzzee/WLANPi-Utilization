@@ -366,7 +366,7 @@ def test_owner_live_hook_publishes_final_export_without_second_capture(monkeypat
         dashboard.set_notice = notices.append
     else:
         dashboard.set_beacon_export = lambda status, logs: states.append((status, logs))
-    assert live.run_live(iface="wlan0", band="2.4", channel="1", export_directory=tmp_path,
+    assert live.run_live(capture_backend="direct", iface="wlan0", band="2.4", channel="1", export_directory=tmp_path,
                          initial_export_enabled=True, export_limits=limits(), _dashboard=dashboard) == 0
     assert launches == ["wlan0", "closed"]
     if disk_failure:

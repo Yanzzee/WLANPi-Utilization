@@ -147,7 +147,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--export", type=Path, help="Write synthetic HTML/status fixtures for frontend logic checks and exit.")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="utilization-preview-", dir="/private/tmp") as folder:
+    with tempfile.TemporaryDirectory(prefix="utilization-preview-", dir="/tmp") as folder:
         directory = Path(folder)
         service = PreviewService(directory)
         if args.export:

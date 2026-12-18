@@ -45,9 +45,9 @@ def test_fpms_patch_overrides_auxiliary_dispatchers_and_is_idempotent(
 ) -> None:
     fpms = tmp_path / "fpms.py"
     fpms.write_text(
-        "from .modules.apps.scanner import *\n"
+        "from .modules.nav.buttons import Button\n"
         "\n"
-        "def main(g_vars, menu):\n"
+        "def main(g_vars):\n"
         "    def menu_left():\n"
         "        return 'left'\n"
         "\n"
@@ -63,7 +63,7 @@ def test_fpms_patch_overrides_auxiliary_dispatchers_and_is_idempotent(
         "    def menu_key3():\n"
         "        return 'key3'\n"
         "\n"
-        "    # update menu options data structure if we're in non-classic mode\n"
+        "    menu = [{'name': 'Apps', 'action': []}]\n"
         "    if g_vars['display_state'] != 'menu':\n"
         "        pass\n"
         "    else:\n"
@@ -95,7 +95,7 @@ def test_fpms_patch_overrides_auxiliary_dispatchers_and_is_idempotent(
         "page_key2_handler": lambda: calls.append(2),
         "page_key3_handler": lambda: calls.append(3),
     }
-    dispatchers = namespace["main"](g_vars, [])
+    dispatchers = namespace["main"](g_vars)
     assert g_vars["channel_utilization_toggle_orientation"]() == "rotate"
 
     assert dispatchers[0]() is None

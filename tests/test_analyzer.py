@@ -745,16 +745,21 @@ def test_inactive_strongest_radio_cannot_pin_beacon_received_at_zero() -> None:
 
     history = {row.second: row for row in analyzer.snapshot.history}
     assert history[1001].beacon_received_count > 0
-    assert history[1001].beacon_expected_count in (9, 10)
+    assert history[1001].beacon_expected_count in (19, 20)
+    assert history[1002].beacon_expected_count in (9, 10)
     assert analyzer.snapshot.beacons.strongest_radio_bssids == (active_bssid,)
     assert analyzer.snapshot.beacons.received_count > 0
 
 
-def test_strongest_radio_stays_eligible_for_one_completely_missed_second() -> None:
-    analyzer = Analyzer()
+@pytest.mark.parametrize(("last_beacon", "expected"), [(1000.78, 9), (1000.95, 10)])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_strongest_radio_stays_eligible_for_one_completely_missed_second(
+    last_beacon: float, expected: int, streaming: bool,
+) -> None:
+    analyzer = Analyzer(streaming=streaming)
     bssid = "00:11:22:33:44:50"
     analyzer.ingest(
-        _radio_beacon(1000.95, bssid, "Alpha", -20, "Room-101"),
+        _radio_beacon(last_beacon, bssid, "Alpha", -20, "Room-101"),
         publish_snapshot=False,
     )
     for timestamp in (1001.5, 1002.5, 1003.2):
@@ -762,11 +767,11 @@ def test_strongest_radio_stays_eligible_for_one_completely_missed_second() -> No
             _frame(timestamp, bssid, retry=False),
             publish_snapshot=False,
         )
-    analyzer.flush()
+    analyzer.publish_capture_complete(None)
 
     history = {row.second: row for row in analyzer.snapshot.history}
     assert history[1001].beacon_received_count == 0
-    assert history[1001].beacon_expected_count == 10
+    assert history[1001].beacon_expected_count == expected
     assert history[1001].beacon_loss_percent == 100.0
     assert history[1002].beacon_expected_count == 0
     assert history[1002].beacon_loss_percent is None

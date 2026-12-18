@@ -16,7 +16,7 @@ def prepared(monkeypatch):
     _prepare_one_interval_live_run(monkeypatch)
     monkeypatch.setattr(core_capture, 'check_core_dependency', lambda: None)
     monkeypatch.setattr(live, 'available_tshark_fields', lambda: frozenset(TSHARK_FRAME_FIELD_NAMES))
-    monkeypatch.setattr(live, 'discover_capture_target', lambda freq, **kw: CaptureTarget('wlanpi0', 'lab'))
+    monkeypatch.setattr(core_capture, 'discover_core_target', lambda freq, **kw: CaptureTarget('wlanpi0', 'lab'))
     monkeypatch.setattr(live, '_read_radio_capabilities_safely', lambda iface: RadioCapabilities(
         frozenset({ChannelWidth.MHZ20}), frozenset({2412}), supports_monitor=True, source_complete=True))
     events = []
@@ -105,6 +105,15 @@ def test_stream_command_retains_decoder_preferences_without_capture_arguments():
     assert command[command.index('-r') + 1] == '-'
     assert '-l' in command and command[command.index('-Y') + 1] == 'wlan'
     assert 'wlan.defragment:FALSE' in command and 'wlan.enable_decryption:FALSE' in command
+
+
+def test_complete_core_readback_verifies_tuning_without_extra_iw_read(prepared, monkeypatch):
+    from beacon_live.channel import ChannelDefinition
+    events, process = prepared
+    process.actual_definition = ChannelDefinition(2412)
+    monkeypatch.setattr(live, '_read_actual_channel_safely', lambda *a: pytest.fail('Core supplied complete tuning'))
+    assert live.run_live(capture_backend='core', band='2.4', channel='1', interval_seconds=.1) == 0
+    assert events[-2:] == ['core-stop', 'restore']
 
 
 def test_core_diagnostics_uses_counts_from_the_shared_analysis_path(prepared, tmp_path):

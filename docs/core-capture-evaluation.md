@@ -1,9 +1,21 @@
 # Core capture backend evaluation
 
-**Decision accepted October 14, 2026:** keep direct capture as the default for
-the standalone CLI and FPMS application. Retain Core capture as an explicit
-optional backend for remote integration and future compatible stream sharing.
-Successful Core acceptance tests do not automatically trigger a default change.
+**Updated December 17, 2026:** 2.2.0 uses WLAN Pi Core by default for new
+Utilization-owned captures on supported WLAN Pi installations. The
+[current roadmap](roadmap.md) records the compatibility, lifecycle and
+migration results and schedules external-stream
+subscription as follow-up work.
+
+The October 14 decision to retain direct as the recommended default applied to
+the completed Trixie/2.1.0 baseline. Its requirement for another decision before
+scheduling migration is superseded by the new phase. The pinned findings and
+device evidence below remain useful; they are not claims of later Core support.
+
+The [support contract](core-support.md) now records the minimum device-tested
+baseline and October 30 review of Core revision `63c5e7e` (changelog 2.4.13).
+Use it for the current declared boundary and the
+[device matrix](core-device-matrix.md) for installed-image acceptance. The
+original 2.4.8 findings below remain pinned historical evidence.
 
 Core's [architecture](https://github.com/WLAN-Pi/wlanpi-core/blob/7e858ff40e9bc522aa881c479580362a3dd679e3/ARCHITECTURE.md)
 centralizes device information and control for local consumers, including FPMS
@@ -22,10 +34,10 @@ restoration transaction, or survey-counter API. The app still needs local radio
 safety and restoration around Core capture. Core also adds service,
 authentication and transport dependencies; their performance cost has not been
 measured. Neither backend inherently improves adapter reception or analysis
-accuracy. Reconsider the default only for a concrete sharing/integration need or
-improved upstream radio lifecycle guarantees, with a separate decision and
-device acceptance. Core expansion is separate from the direct-backend Trixie
-release checks.
+accuracy. The new phase will expand compatible sharing and accept Core as the
+default within a declared support contract. Complete API-managed radio operation
+is a separate upstream track; retain local safeguards until equivalent services
+exist. The completed Trixie/2.1.0 acceptance is not reopened.
 
 ## Reviewed baseline
 
@@ -48,7 +60,7 @@ control tokens, and summary endpoint are not the shipped contract.
 
 ## Fit and gaps
 
-| Requirement | Current Core behavior | Utilization integration |
+| Requirement | Reviewed Core 2.4.8 behavior | Utilization integration |
 | --- | --- | --- |
 | One capture, all available frame types | Core runs Dumpcap and streams PCAPNG; an empty `pcap_filter` adds no BPF filter. | Feed one stream to one local TShark decoder and the existing shared analyzer. No beacon-only filter. |
 | One fixed channel | A one-entry channel list is applied at startup; it does not enter the repeated multi-channel hop loop. | Request exactly one frequency/width and verify actual tuning. |
@@ -170,8 +182,11 @@ In the development venv, run the transport checks with the Pi's TShark:
 
 ## Optional Core development
 
-These stages describe retained optional-backend work. They do not schedule a
-default migration or block completion of the direct-backend Trixie release.
+These original optional-backend stages led to the
+[Core expansion and default roadmap](roadmap.md#ordered-core-milestones).
+2.2.0 has device evidence for metric parity and the Core default on an
+existing installation. The [device matrix](core-device-matrix.md) tracks the
+remaining coverage.
 
 1. **Evaluation/device inventory:** run the metadata probe and decoder transport
    checks; confirm the installed Core contract and namespace/frequency behavior.
@@ -182,25 +197,17 @@ default migration or block completion of the direct-backend Trixie release.
 3. **Parity and upstream gaps:** resolve radio preparation/restoration ownership,
    width/center limitations, mapping gaps, buffering/drop diagnostics, and the
    app venv dependency/credential lifecycle. Compare live/raw metrics on the Pi.
-4. **Compatible subscription:** add opt-in subscription with verified source,
-   namespace, fixed tuning, and empty filter; reject incompatible sessions and
-   preserve the owner's state on exit.
-5. **Reassess only when justified:** consider a default change for a concrete
-   sharing/integration requirement or improved upstream radio lifecycle support.
-   That requires a separate decision and device acceptance; passing the above
-   checks alone keeps direct capture as the default. Core errors must not silently
-   start direct capture.
+4. **Default transition:** after the roadmap's supported-source/channel and
+   lifecycle gates pass, make Core the default for new Utilization-owned
+   captures on supported WLAN Pi installations. Preserve explicit direct
+   settings, test upgrades, and report Core failures without falling back.
 
-FPMS defaults to direct capture; Core is now an explicit persistent opt-in. The
-user reported testing item 8 changes; final publication checks remain in the
-release checklist.
-
-### Remaining optional-backend work
+### Optional-backend implementation history
 
 The owner prototype already delegates tuning and packet capture to Core and
-feeds one PCAPNG stream to the existing decoder/analyzer. The remaining work
-does not require replacing the analysis engine or redesigning the menu, and is
-separate from direct-backend release acceptance.
+feeds one PCAPNG stream to the existing decoder/analyzer. The details below
+inform the new roadmap without replacing the analysis engine. Preserve the
+existing single-pipeline, metric and shared-history contracts.
 
 1. **Client packaging: implemented, device installation reported successful.** The app's
    `core` extra pins websockets 15.0.1, matching Core 2.4.8's dependency. The
@@ -220,9 +227,9 @@ separate from direct-backend release acceptance.
    service's `WLANPI_UTILIZATION_CAPTURE_BACKEND` override takes precedence.
    Exercise Display + Log, background logging, navigation, rotation,
    menu exit and service shutdown. Preserve one analyzer/history throughout.
-   Keep Core opt-in after device acceptance. Report Core errors instead of
-   silently starting direct capture. Where it simplifies platform integration,
-   extend the current authenticated layout read to actual-channel verification:
+   Report Core errors to the user. Where it simplifies
+   platform integration, extend the authenticated layout read to actual-channel
+   verification:
    `/api/v1/network/config/status` already includes each monitor's raw `channel`
    string with frequency, width and centers. Validate that data and namespace
    against the request, avoiding an extra local `iw` read where complete.
@@ -240,16 +247,15 @@ separate from direct-backend release acceptance.
    with the same saved packets and check raw/log byte/frame accounting.
    Define what recovery is possible after abrupt termination; the current
    parent cannot restore local radio state after it is forcibly killed.
-5. **Document optional support after acceptance.** Record the tested Core/API
-   version, widths, lifecycle behavior and limitations. Direct remains the
-   normal CLI/FPMS backend; a future default change requires the separate
-   reassessment described above.
+5. **Document accepted support and migration.** Record the tested Core/API
+   version, widths, lifecycle behavior and limitations. Update all entrypoint
+   defaults together only after the roadmap gates pass; preserve direct as an
+   explicit supported choice and provide upgrade instructions.
 
-**Sharing is a future feature and the strongest potential reason to expand
-Core integration.** Add opt-in subscription only to a verified single-source, fixed,
-unfiltered matching session. Subscribers detach on exit, do not prepare/restore
-the radio, and do not stop the existing owner. This needs its own tests for
-configuration changes, owner exit and slow-consumer detachment.
+**External-stream subscription is a follow-up.** Add opt-in subscription to a
+verified single-source, fixed, unfiltered matching session. Preserve the owner's
+capture and radio state when Utilization detaches. Test configuration changes,
+owner exit and slow-consumer detachment.
 
 **Core packet capture and zero local radio access are different scopes.** The
 shipped capture API has no whole-phy lease, saved-state restoration transaction,
@@ -282,7 +288,7 @@ The source-copy installer still avoids package builds and system Python changes;
 its new runtime wheel installation requires an index connection unless
 `--wheel-dir DIRECTORY` is supplied with wheels matching the Pi's architecture.
 
-First confirm the installed CLI, independently of the FPMS backend setting:
+First confirm the installed CLI with an explicit Core selection:
 
 ```bash
 sudo wlanpi-utilization --capture-backend core --iface wlanpi0 \
@@ -305,9 +311,19 @@ Expect `Capture backend: core`. Core exit waits allow up to 90 seconds for
 bounded stop/restoration before forced termination; normal cleanup returns
 promptly. Service-stop/restart behavior still needs device acceptance.
 
-Standard CLI commands without `--capture-backend` still use direct capture.
-Changing the FPMS setting does not change that CLI default. To return FPMS to
-direct capture, reinstall with `--fpms-backend direct`. Invalid settings are
+For managed diagnostics, pass `--core-diagnostics` on the CLI command that
+starts a new owner from idle. If a session is already running, `--managed`
+joins it with its existing diagnostic settings. Once the session is running,
+check `config.core_diagnostics_path` in `sudo wlanpi-utilization session status
+--summary` and read the file with `sudo cat` before stopping or restarting Core.
+The report contains the pre-capture baseline while running and the restoration
+comparison after cleanup. Save the final status before starting another session.
+
+In 2.2.0, unspecified CLI/web starts honor the saved backend
+setting as FPMS does. Explicit requests override process environment, which
+overrides the saved setting; Core is the fallback when neither is configured.
+To return the shared saved choice to direct, reinstall with `--fpms-backend direct`.
+Use `--capture-backend direct` to override just a CLI request. Invalid settings are
 rejected; Core failure never automatically launches direct capture. The debug
 bundle records `fpms_backend.json`, `core_client.txt` and the service's effective
 backend override. Host tests passed through a fresh copied app environment
@@ -372,8 +388,9 @@ cases, and saved-packet metric comparison described below.
 In the same October 14 report, the Core/API display appeared to avoid the
 high-utilization performance problem while direct capture still lagged a little.
 This is a device observation, not a controlled benchmark or proof of different
-packet loss. It remains a separate performance follow-up and does not change
-the agreed direct default. Compare the same adapter, channel/width and
+packet loss. Later October 23 Pi 4/5 speedtests reported no significant display
+delay; see [busy-channel validation](busy-channel-validation.md). The new phase
+includes a controlled comparison. Compare the same adapter, channel/width and
 display/logging settings; measure capture-to-display delay, decoded frame rate,
 CPU use, buffering and available drop evidence before attributing the difference
 to transport, decoding, analysis or rendering. Preserve a single capture and
@@ -473,6 +490,88 @@ pipe writes, and reports unexpected end/tune failure rather than continuing on
 an unverified channel. Whole-phy preparation/restoration is still a local
 transaction around Core's interface-level ownership, so the cross-tool race
 described above remains a limitation until the platform offers a radio lease.
+
+### Verify the managed Core metrics and normal cleanup on the Pi
+
+Start with Utilization idle. Pick a supported monitor and a primary frequency
+with QBSS beacons and client traffic. The example uses channel 11 at 20 MHz.
+Use a monitor with a known original channel different from the test channel
+when possible so the same run can demonstrate tuning restoration. For a named
+namespace, add `--netns NAME` to the start command.
+
+```bash
+RUN=$(mktemp -d /tmp/utilization-core-parity.XXXXXX)
+IFACE=wlanpi0
+FREQ=2462
+dpkg-query -W wlanpi-core wlanpi-fpms wlanpi-webui tshark | tee "$RUN/versions.txt"
+sudo /opt/wlanpi-beacon-live/bin/python scripts/check_core_capture.py \
+  --interface "$IFACE" --frequency-mhz "$FREQ" --width 20
+sudo wlanpi-utilization --managed --start-only --capture-backend core \
+  --iface "$IFACE" --frequency-mhz "$FREQ" --channel-width 20 \
+  --log --log-dir "$RUN" --raw-pcapng "$RUN/core.pcapng" \
+  --core-diagnostics "$RUN/core-diagnostics.json"
+```
+
+Check `sudo wlanpi-utilization session status --summary` until it reports
+`running` and `capture_definition_verified: true`. Verify the diagnostic file
+exists while running. Let the capture run for at least 60 seconds with traffic.
+Connect from WebUI and FPMS, and use `sudo wlanpi-utilization --attach` in a
+second terminal. Navigate, leave and reattach to check that the session ID and
+graph history continue across all three views.
+
+```bash
+sudo wlanpi-utilization session stop --summary
+sudo wlanpi-utilization session status --summary
+```
+
+Repeat status until it reports `stopped`, then use the exact same packets for
+the offline audit:
+
+```bash
+sudo utilization retry-debug --input "$RUN/core.pcapng" \
+  --target-frequency-mhz "$FREQ" --output-csv "$RUN/retry-seconds.csv"
+sudo cat "$RUN/core-diagnostics.json"
+```
+
+Compare `retry_frame_count` and `retry_eligible_frame_count` in the live stats
+CSV against the audit's `scope=channel` rows. Convert `local_time` with its
+offset to Unix seconds and omit the first and last partial seconds. Include
+seconds with nonzero retries. Spot-check QBSS against the latest valid beacon
+for the reported BSSID before the second ends. The
+[independent packet comparison](pi_testing.md#independent-wiresharktshark-comparison)
+describes how to investigate a discrepancy. Confirm `core_stop_confirmed` and
+`restoration_verified` in the diagnostic report and retain the raw sidecar for
+coverage and packet evidence. An unavailable drop count is recorded as unknown.
+
+Use a separate session for beacon-only export, rotation and sustained load.
+The raw diagnostic capture and managed beacon export use distinct output modes.
+
+### Verify the Core default on a fresh install and upgrade
+
+1. On a fresh supported WLAN Pi image, install 2.2.0 using
+   `sudo ./scripts/install_wlanpi_fpms.sh` with no backend flag. Check that
+   `capture_backend` is absent from `/etc/wlanpi-beacon-live/fpms.json` and that
+   `WLANPI_UTILIZATION_CAPTURE_BACKEND` is unset in the CLI and services. Start a session
+   from the CLI with `--managed` and no `--capture-backend` flag, from signed-in
+   WebUI with the initial checkbox state, and from FPMS. Start each from idle
+   and check that `session status --summary` reports `config.capture_backend`
+   as `core` and `capture_definition_verified` as `true`. Stop between starts.
+2. On an existing installation with `"capture_backend": "direct"` in
+   `/etc/wlanpi-beacon-live/fpms.json`, install 2.2.0 with the same
+   command. You can seed this case on the previous build with
+   `sudo ./scripts/install_wlanpi_fpms.sh --fpms-backend direct`. Verify that
+   CLI, WebUI and FPMS still select Direct by default.
+   Reinstall and reboot, then confirm that the saved backend and runtime mode
+   persist and the managed service starts idle. Repeat for a saved Core
+   selection. An installation with no saved backend follows the new Core default.
+3. On the Core-default device, verify that `--capture-backend direct` and the
+   WebUI **Use direct capture** checkbox work for a single session. An
+   unsupported Core request should show an actionable error and leave the
+   device ready for a supported start.
+
+Keep the package versions and the session status for each case with the
+[device matrix](core-device-matrix.md). The installer restarts the app services,
+so finish any active capture before starting the install or reinstall checks.
 
 ### Diagnosing an empty display
 

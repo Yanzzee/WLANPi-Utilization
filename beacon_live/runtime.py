@@ -8,7 +8,7 @@ Cross-process IPC and service deployment are separate from this foundation.
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, replace, field
 from enum import Enum
 from pathlib import Path
 from typing import Callable
@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from beacon_live.channel import ChannelDefinition, ChannelWidth
 from beacon_live.capture_target import CaptureTarget
+from beacon_live.capture_policy import resolve_capture_backend
 from beacon_live.beacon_export import BeaconExportStatus, ExportLimits
 from beacon_live.log_writer import (
     DEFAULT_DISK_CHECK_INTERVAL_SECONDS,
@@ -39,11 +40,11 @@ ACTIVE_PHASES = frozenset({SessionPhase.STARTING, SessionPhase.RUNNING, SessionP
 
 @dataclass(frozen=True)
 class LiveSessionConfig:
-    """Explicit source/logging choices; direct capture remains the default."""
+    """Capture source and logging choices for an application session."""
 
     iface: str = "auto"
     netns: str | None = None
-    capture_backend: str = "direct"
+    capture_backend: str = field(default_factory=resolve_capture_backend)
     core_diagnostics_path: Path | None = None
     channel: str = "36"
     frequency_mhz: int | None = None

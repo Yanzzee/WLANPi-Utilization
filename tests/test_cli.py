@@ -38,6 +38,19 @@ def test_live_passes_explicit_interface_and_namespace(monkeypatch: pytest.Monkey
     assert calls[0]["netns"] == "lab"
 
 
+@pytest.mark.parametrize("backend", ["core", "direct"])
+def test_implicit_foreground_capture_explains_how_to_share_with_web(monkeypatch, capsys, backend):
+    from beacon_live.runtime import ManagedRuntime
+
+    monkeypatch.setattr("beacon_live.service_client.ServiceClient.read",
+                        lambda self: ManagedRuntime().read())
+    calls = []
+    monkeypatch.setattr("beacon_live.cli.run_live", lambda **options: calls.append(options) or 0)
+    assert main(["live", "--capture-backend", backend]) == 0
+    assert calls[0]["capture_backend"] == backend
+    assert "Use --managed to share it with WebUI and FPMS" in capsys.readouterr().err
+
+
 def test_live_passes_auto_discovery_namespace_constraint(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
     monkeypatch.setattr("beacon_live.cli.run_live", lambda **kwargs: (calls.append(kwargs) or 0))
@@ -300,6 +313,7 @@ def test_live_uses_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -522,6 +536,7 @@ def test_live_accepts_explicit_frequency_mhz(monkeypatch: pytest.MonkeyPatch) ->
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -606,6 +621,7 @@ def test_live_accepts_band_qualified_channel(monkeypatch: pytest.MonkeyPatch) ->
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -650,6 +666,7 @@ def test_live_accepts_local_cu(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -694,6 +711,7 @@ def test_live_accepts_survey_debug(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -753,6 +771,7 @@ def test_live_reports_setup_failure(
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],
@@ -792,7 +811,7 @@ def test_live_beacon_export_flags_configure_one_source_and_bounded_storage(monke
         "--min-free-mb", "16"]) == 0
     options = calls[0]
     assert options["export_directory"] == tmp_path / "beacons" and options["initial_export_enabled"]
-    assert options.get("capture_backend", "direct") == "direct"
+    assert options["capture_backend"] == "core"
     assert options["export_limits"].segment_bytes == 8 * 1024 * 1024
     assert options["export_limits"].retained_bytes == 32 * 1024 * 1024
     assert options["export_limits"].retained_files == 4

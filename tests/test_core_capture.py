@@ -61,13 +61,15 @@ class Socket:
         return await self.queue.get()
 
 
-async def exercise(*, conflict=False, tune_error=False, corrupt_start=False, stream_error=False, layout=None):
+async def exercise(*, conflict=False, tune_error=False, corrupt_start=False, stream_error=False, layout=None, post_layout=None):
     spec = request()
     socket = Socket(spec, conflict=conflict, tune_error=tune_error, corrupt_start=corrupt_start, stream_error=stream_error)
     controls = asyncio.Queue()
     controls.put_nowait('start')
     statuses, chunks = [], []
     async def layout_reader():
+        if post_layout is not None and any(c['command'] == 'start' for c in socket.sent):
+            return post_layout
         return layout if layout is not None else {'root': {'wlanpi0': {'type': 'monitor'}}}
     async def write(data):
         chunks.append(data)
@@ -115,6 +117,37 @@ def test_namespace_mismatch_is_rejected_before_configuration():
     assert 'different namespace' in str(error)
     assert [c['command'] for c in socket.sent] == ['auth']
     assert chunks == []
+
+
+def test_mismatched_api_readback_stops_before_forwarding_any_packets():
+    socket, statuses, chunks, error = asyncio.run(exercise(post_layout={'root': {'wlanpi0': {
+        'type': 'monitor', 'channel': '6 (2437 MHz), width: 20 MHz, center1: 2437 MHz'}}}))
+    assert 'actual tuning differs' in str(error)
+    assert chunks == [] and socket.sent[-1]['command'] == 'stop'
+    assert statuses[-1]['confirmed']
+
+
+def test_core_readback_requires_matching_namespace_and_preserves_incomplete_fallback():
+    assert core.core_actual_definition({'root': {'wlanpi0': {'type':'monitor'}}}, CaptureTarget('wlanpi0')) is None
+    with pytest.raises(core.CoreCaptureError, match='different namespace'):
+        core.core_actual_definition({'lab': {'wlanpi0': {'type':'monitor'}}}, CaptureTarget('wlanpi0'))
+
+
+def test_core_discovery_uses_only_unique_compatible_monitors():
+    layout = {'root': {'wlan0': {'type':'managed'}, 'mon0': {'type':'monitor'}},
+              'lab': {'wlanpi0': {'type':'monitor'}}}
+    frequencies = {'mon0': [2412], 'wlanpi0': [2412]}
+    assert core.select_core_target(layout, frequencies, 2412) == CaptureTarget('wlanpi0', 'lab')
+    with pytest.raises(core.CoreCaptureError, match='found none'):
+        core.select_core_target(layout, frequencies, 5180)
+    layout['root']['wlanpi1'] = {'type':'monitor'}
+    frequencies['wlanpi1'] = [2412]
+    with pytest.raises(core.CoreCaptureError, match='one compatible'):
+        core.select_core_target(layout, frequencies, 2412)
+    assert core.select_core_target(layout, frequencies, 2412, 'lab') == CaptureTarget('wlanpi0', 'lab')
+    layout['root']['wlanpi0'] = {'type':'monitor'}
+    with pytest.raises(core.CoreCaptureError, match='ambiguous'):
+        core.select_core_target(layout, frequencies, 2412, 'lab')
 
 
 def test_started_configuration_is_verified_before_forwarding_packet_bytes():

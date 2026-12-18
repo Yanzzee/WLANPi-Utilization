@@ -2,11 +2,15 @@
 import ast
 import hashlib
 from pathlib import Path
+import re
+import shutil
 import subprocess
 
 import pytest
 
 from scripts import install_web_integration as install
+
+WEBUI_1_21_18 = Path(__file__).parent / "fixtures/webui_1_21_18"
 
 
 @pytest.fixture
@@ -18,17 +22,18 @@ def platform(tmp_path, monkeypatch):
     (package / "auth/auth.py").write_bytes(auth)
     application = '@app.before_request\ndef enforce_session_freshness():\n    pass\n@app.before_request\ndef require_login():\n    pass\n'
     (package / "app.py").write_text(application)
-    monkeypatch.setattr(install, "APPLICATION_SHA256", {hashlib.sha256(application.encode()).hexdigest()})
-    monkeypatch.setattr(install, "AUTH_SHA256", hashlib.sha256(auth).hexdigest())
-    monkeypatch.setattr(install, "AUTH_FUNCTIONS", {node.name: hashlib.sha256(
+    hooks = {node.name: hashlib.sha256(
         ast.dump(node, include_attributes=False).encode()).hexdigest()
-        for node in ast.walk(ast.parse(application)) if isinstance(node, ast.FunctionDef)})
+        for node in ast.walk(ast.parse(application)) if isinstance(node, ast.FunctionDef)}
+    monkeypatch.setattr(install, "AUTH_REVISIONS", {hashlib.sha256(auth).hexdigest():
+        install.WebUIAuthRevision(frozenset({hashlib.sha256(application.encode()).hexdigest()}),
+                                  hooks["enforce_session_freshness"], hooks["require_login"])})
     cards = install.GRID + '\n    <div>Existing custom card</div>\n</div>\n'
     (package / "templates/partials/apps_cards.html").write_text(cards)
     nginx = tmp_path / "webui.conf"
     base = 'server {\n    location = /auth/check { internal; }\n' + install.ANCHOR + '}\n'
     nginx.write_text(base)
-    monkeypatch.setattr(install, "NGINX_SHA256", hashlib.sha256(base.encode()).hexdigest())
+    monkeypatch.setattr(install, "NGINX_SHA256", {hashlib.sha256(base.encode()).hexdigest()})
     config = tmp_path / "config"
     unit = tmp_path / "systemd" / install.WEB_SERVICE
     return package, nginx, config, unit
@@ -65,6 +70,53 @@ class System:
         if command[:2] == ["systemctl", "stop"]:
             self.active = False
         return subprocess.CompletedProcess(command, 0, "", "")
+
+
+@pytest.mark.parametrize("site", ["previous-wlanpi_webui.conf", "wlanpi_webui.conf"])
+def test_webui_1_21_18_upgrade_repairs_missing_card_with_surviving_route(tmp_path, site):
+    package = tmp_path / "wlanpi_webui"
+    shutil.copytree(WEBUI_1_21_18, package)
+    cards = package / "templates/partials/apps_cards.html"
+    original_cards = cards.read_bytes()
+    nginx = tmp_path / "active-webui.conf"
+    shutil.copyfile(package / site, nginx)
+    platform = package, nginx, tmp_path / "config", tmp_path / install.WEB_SERVICE
+    system = System()
+    first = install.prepare(*platform)
+    install.apply(first, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    # The package overwrites the Apps template while dpkg retains the site conffile.
+    cards.write_bytes(original_cards)
+    surviving_route = nginx.read_bytes()
+    state_before = {path: path.stat().st_ino for path in first.files if path != cards}
+    system.calls.clear()
+
+    repair = install.prepare(*platform)
+    assert cards.read_bytes() == original_cards  # Same read-only plan as --check.
+    assert repair.token == first.token
+    install.apply(repair, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    assert cards.read_text().count('href="/utilization/" hx-boost="false"') == 1
+    assert install.strip_managed(cards.read_text(), "card").encode() == original_cards
+    assert nginx.read_bytes() == surviving_route
+    assert {path: path.stat().st_ino for path in state_before} == state_before
+    assert [call for call in system.calls if call[1] in {"restart", "reload"}] == [
+        ["systemctl", "reload", "wlanpi-webui.service"],
+    ]
+    assert (package / "auth/auth.py").read_bytes() == (WEBUI_1_21_18 / "auth/auth.py").read_bytes()
+    assert (package / "app.py").read_bytes() == (WEBUI_1_21_18 / "app.py").read_bytes()
+
+    system.calls.clear()
+    card_inode = cards.stat().st_ino
+    install.apply(install.prepare(*platform), webui_service="wlanpi-webui.service",
+                  runner=system, ready=lambda *args: None)
+    assert cards.stat().st_ino == card_inode
+    assert not any(call[1] in {"restart", "reload", "enable", "daemon-reload"} for call in system.calls)
+
+    system.calls.clear()
+    install.apply(install.prepare(*platform), webui_service="wlanpi-webui.service",
+                  runner=system, ready=lambda *args: None, refresh_backend=True)
+    assert [call for call in system.calls if call[1] in {"restart", "reload"}] == [
+        ["systemctl", "restart", install.WEB_SERVICE],
+    ]
 
 
 def test_plan_is_read_only_repeat_install_is_idempotent_and_removal_preserves_custom_cards(platform):
@@ -115,6 +167,34 @@ def test_reinstall_repairs_platform_files_replaced_by_package_update_and_keeps_t
     assert system.active and system.enabled
 
 
+def test_reinstall_replaces_legacy_utilization_icon_without_changing_other_cards(platform):
+    package, nginx, _, _ = platform
+    cards = package / "templates/partials/apps_cards.html"
+    receiver = '<span class="app-icon" uk-icon="icon: receiver; ratio: 1.6"></span>'
+    original_cards = cards.read_text().replace("Existing custom card", receiver + "Kismet")
+    cards.write_text(original_cards)
+    plan = install.prepare(*platform)
+    updated = plan.files[cards].content.decode()
+    legacy = re.sub(r'<span class="app-icon" aria-hidden="true">.*?</span>', receiver, updated, count=1, flags=re.S)
+    assert legacy.count(receiver) == 2
+    plan.files[cards] = install.FileState(legacy.encode(), plan.files[cards].mode)
+    system = System()
+    install.apply(plan, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    original_route = nginx.read_bytes()
+    system.calls.clear()
+
+    install.apply(install.prepare(*platform), webui_service="wlanpi-webui.service",
+                  runner=system, ready=lambda *args: None)
+    assert cards.read_text() == updated
+    assert updated.count(receiver) == 1
+    assert updated.count('<svg width="32" height="32"') == 1
+    assert install.strip_managed(updated, "card") == original_cards
+    assert nginx.read_bytes() == original_route
+    assert [call for call in system.calls if call[1] in {"restart", "reload"}] == [
+        ["systemctl", "reload", "wlanpi-webui.service"],
+    ]
+
+
 @pytest.mark.parametrize("change", ["auth", "freshness", "nginx", "markers", "token", "unit"])
 def test_unsupported_or_insecure_layout_fails_before_writes(platform, change):
     package, nginx, config, unit = platform
@@ -145,7 +225,9 @@ def test_allowlisted_application_still_requires_reviewed_session_gates(platform,
     path = package / "app.py"
     changed = path.read_text().replace("    pass", "    return True", 1)
     path.write_text(changed)
-    monkeypatch.setattr(install, "APPLICATION_SHA256", {hashlib.sha256(changed.encode()).hexdigest()})
+    auth_hash, revision = next(iter(install.AUTH_REVISIONS.items()))
+    monkeypatch.setitem(install.AUTH_REVISIONS, auth_hash, install.WebUIAuthRevision(
+        frozenset({hashlib.sha256(changed.encode()).hexdigest()}), revision.freshness_hook, revision.login_hook))
     with pytest.raises(install.IntegrationError, match="session freshness/login gates"):
         install.prepare(*platform)
 
@@ -177,8 +259,10 @@ def test_reinstall_failure_retains_existing_token_and_running_web_service(platfo
     plan = install.prepare(*platform)
     system = System()
     install.apply(plan, webui_service="wlanpi-webui.service", runner=system, ready=lambda *args: None)
+    cards = platform[0] / "templates/partials/apps_cards.html"
+    cards.write_text(install.strip_managed(cards.read_text(), "card"))
     old = {path: path.read_bytes() for path in plan.files}
-    system.fail = lambda command, calls: command == ["systemctl", "reload", "nginx"]
+    system.fail = lambda command, calls: command == ["systemctl", "reload", "wlanpi-webui.service"]
     with pytest.raises(install.IntegrationError, match="restored pre-install"):
         install.apply(install.prepare(*platform), webui_service="wlanpi-webui.service", runner=system,
                       ready=lambda *args: None)

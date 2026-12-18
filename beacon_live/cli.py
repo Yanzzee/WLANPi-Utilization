@@ -138,8 +138,8 @@ def _run_live_command(
             live_options["lcd_frame"] = args.lcd_frame
         if args.netns is not None:
             live_options["netns"] = args.netns
-        if args.capture_backend != "direct":
-            live_options["capture_backend"] = args.capture_backend
+        from beacon_live.capture_policy import resolve_capture_backend
+        live_options["capture_backend"] = resolve_capture_backend(args.capture_backend)
         if args.core_diagnostics is not None:
             live_options["core_diagnostics_path"] = args.core_diagnostics
         if args.channel_width != "auto":
@@ -209,6 +209,8 @@ def _run_live_command(
                 except ServiceError as error:
                     print(str(error), file=sys.stderr)
                     return 1
+            print("Starting a foreground capture. Use --managed to share it with WebUI and FPMS.",
+                  file=sys.stderr, flush=True)
         return run_live(**live_options)
     except ValueError as exc:
         parser.error(f"{command_prefix}{exc}")
@@ -340,12 +342,15 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--service-socket", type=Path, default=DEFAULT_SOCKET,
                         help="Local Utilization service socket.")
     parser.add_argument(
-        "--capture-backend", choices=("direct", "core"), default="direct",
-        help="Capture provider. Core is an explicit owner prototype; default: direct.",
+        "--capture-backend", choices=("direct", "core"), default=None,
+        help="Capture provider. Use --managed to share the session with WebUI and FPMS. "
+             "An explicit provider overrides the environment and saved setting. "
+             "Unconfigured installations use Core.",
     )
     parser.add_argument(
-        "--core-diagnostics", type=Path,
-        help="Core prototype: JSON transport counters and before/after radio verification.",
+        "--core-diagnostics", type=Path, metavar="JSON_FILE",
+        help="Write Core transport counters and before/after radio verification to this JSON file. "
+             "Requires the Core backend.",
     )
     parser.add_argument(
         "--iface",
@@ -401,9 +406,10 @@ def _add_live_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--raw-pcapng",
         type=Path,
+        metavar="PCAPNG_FILE",
         help=(
-            "Save full packets from the same capture stream used by live "
-            "analysis, plus a .json diagnostic sidecar."
+            "Write full packets from the live analysis stream to this PCAPNG file, "
+            "plus a .json sidecar. Cannot be combined with --beacon-pcapng."
         ),
     )
     parser.add_argument(

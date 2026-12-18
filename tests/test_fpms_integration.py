@@ -434,11 +434,23 @@ def test_fpms_core_setting_applies_to_every_launch_mode(logging, logging_only):
     assert command[command.index('--capture-backend') + 1] == 'core'
 
 
-def test_fpms_initial_default_is_direct_and_environment_override_is_explicit(monkeypatch):
-    assert channel_utilization.configured_capture_backend() == 'direct'
+def test_core_fpms_menu_excludes_unrepresentable_band_defaults():
     channel_utilization.BACKEND_CONFIG.write_text('{"capture_backend":"core"}')
-    monkeypatch.setenv('WLANPI_UTILIZATION_CAPTURE_BACKEND', 'direct')
+    menu = channel_utilization.build_channel_utilization_menu({})
+    five = next(item for item in menu['action'] if item['name'] == '5 GHz')
+    names = [item['name'] for item in five['action']]
+    for channel in (153, 157, 161, 169, 173, 177):
+        assert not any(name.startswith(f'Ch {channel} ') for name in names)
+    assert any(name.startswith('Ch 149 ') for name in names)
+    assert any(name.startswith('Ch 165 ') for name in names)
+
+
+def test_fpms_initial_default_is_core_and_preserves_direct(monkeypatch):
+    assert channel_utilization.configured_capture_backend() == 'core'
+    channel_utilization.BACKEND_CONFIG.write_text('{"capture_backend":"direct"}')
     assert channel_utilization.configured_capture_backend() == 'direct'
+    monkeypatch.setenv('WLANPI_UTILIZATION_CAPTURE_BACKEND', 'core')
+    assert channel_utilization.configured_capture_backend() == 'core'
 
 
 @pytest.mark.parametrize('value', ['broken-json', '[]', '{"capture_backend":null}',
@@ -747,6 +759,7 @@ def test_left_exit_handler_interrupts_child_and_clears_session(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv('WLANPI_UTILIZATION_CAPTURE_BACKEND', 'direct')
     frame = tmp_path / "display.ppm"
     monkeypatch.setattr(channel_utilization, "FRAME_PATH", frame)
     processes: list[_FakeProcess] = []

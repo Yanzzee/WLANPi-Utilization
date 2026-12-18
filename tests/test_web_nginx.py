@@ -3,7 +3,10 @@
 The platform session checker is a controlled fixture, not PAM/device acceptance.
 Set UTILIZATION_TEST_NGINX to a binary built with SSL and auth_request.
 """
+import ast
+from http.cookies import SimpleCookie
 import http.client
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,21 +15,26 @@ import shutil
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+from types import ModuleType, SimpleNamespace
+from urllib.parse import urlencode
 
 import pytest
 
 pytest.importorskip("flask")
 pytest.importorskip("waitress")
 
-from flask import Flask, request
+from flask import Blueprint, Flask, render_template, request
 from waitress import create_server
 from beacon_live.runtime import SessionPhase
 from beacon_live.web import create_app
+from scripts import install_web_integration as install
 from scripts.install_web_integration import proxy_headers
 from test_service import service, until
+from test_web_install import WEBUI_1_21_18
 
 NGINX = os.environ.get("UTILIZATION_TEST_NGINX") or shutil.which("nginx")
 pytestmark = pytest.mark.skipif(not NGINX or not shutil.which("openssl"), reason="Optional real Nginx TLS/auth_request integration")
@@ -47,6 +55,176 @@ def close_server(pair):
     thread.join(3)
     server.task_dispatcher.shutdown()
     assert not thread.is_alive()
+
+
+def webui_signin_app(package, store, monkeypatch):
+    """Load the reviewed auth module and request hooks with a fake Core boundary."""
+    clock = [10]
+    account = {"active": True, "password_fingerprint": "initial"}
+
+    def core_request(method, url, *, json_body, **kwargs):
+        assert method == "POST"
+        if url.endswith("/account"):
+            assert json_body == {"username": "fixture-admin"}
+            return SimpleNamespace(json=lambda: dict(account))
+        assert url.endswith("/auth/pam")
+        assert json_body == {"username": "fixture-admin", "password": "fixture-password"}
+        return SimpleNamespace(json=lambda: {"status": "success"})
+
+    for name, values in (
+        ("requests", dict(RequestException=OSError, HTTPError=OSError)),
+        ("wlanpi_webui.auth", dict(bp=Blueprint("auth", __name__))),
+        ("wlanpi_webui.config", dict(get_hostname=lambda: "WLAN Pi")),
+        ("wlanpi_webui.utils", dict(boot_clock=lambda: clock[0], read_boot_id=lambda: "test-boot",
+                                   make_api_request=core_request)),
+        ("wlanpi_webui.cli.cli", dict(close_shell=lambda sid: None)),
+    ):
+        module = ModuleType(name)
+        vars(module).update(values)
+        monkeypatch.setitem(sys.modules, name, module)
+    spec = importlib.util.spec_from_file_location("reviewed_webui_auth", package / "auth/auth.py")
+    auth = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(auth)
+
+    app = Flask("fixture_webui", template_folder=str(package / "templates"), static_folder="static")
+    app.config.update(SECRET_KEY="fixture secret", SESSION_COOKIE_SECURE=True,
+                      SESSION_STORE_PATH=store, MAX_SESSION_AGE=3600, IDLE_TIMEOUT=300)
+    auth.init_auth(app)
+    app.register_blueprint(auth.bp)
+    app.context_processor(lambda: {"csrf_token": auth.get_csrf_token()})
+    tree = ast.parse((package / "app.py").read_bytes())
+    hooks = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+             and node.name in {"enforce_session_freshness", "require_login"}]
+    settings = [node for node in tree.body if isinstance(node, ast.Assign) and any(
+        isinstance(target, ast.Name) and target.id in {"POLL_HEADER", "BACKGROUND_ENDPOINTS", "STATIC_ENDPOINTS"}
+        for target in node.targets)]
+    exec(compile(ast.Module(body=[*settings, *hooks], type_ignores=[]), str(package / "app.py"), "exec"),
+         vars(auth) | {"app": app, "is_htmx": lambda request: False})
+
+    @app.get("/apps")
+    def apps():
+        return render_template("partials/apps_cards.html")
+
+    return app, clock, account
+
+
+def test_webui_upgrade_repaired_launcher_opens_utilization_with_platform_signin(tmp_path, monkeypatch):
+    # Short socket paths work on both Linux and macOS.
+    with tempfile.TemporaryDirectory(prefix="ut-up-", dir="/tmp") as folder:
+        root = Path(folder)
+        (root / "logs").mkdir()
+        package = tmp_path / "wlanpi_webui"
+        shutil.copytree(WEBUI_1_21_18, package)
+        config_dir = root / "config"
+        site = root / "webui.conf"
+        shutil.copyfile(package / "wlanpi_webui.conf", site)
+        unit = root / install.WEB_SERVICE
+        first = install.prepare(package, site, config_dir, unit)
+        # Apply a previously installed route and leave the package's replaced template in place.
+        for path, state in first.files.items():
+            if path.suffix != ".html":
+                path.parent.mkdir(exist_ok=True)
+                install._atomic_write(path, state)
+        repair = install.prepare(package, site, config_dir, unit)
+        cards = package / "templates/partials/apps_cards.html"
+        assert b'/utilization/' not in cards.read_bytes()
+        install._atomic_write(cards, repair.files[cards])
+
+        front, backend, auth_socket = (root / name for name in ("front.sock", "backend.sock", "auth.sock"))
+        cert, key = root / "cert.pem", root / "key.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                        "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                        "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+        trust = ssl.create_default_context(cafile=str(cert))
+        # Run the reviewed packaged site with temporary listeners, logs and TLS files.
+        site_text = site.read_text()
+        for port, listener in ((443, front), (80, root / "http.sock"), (8443, root / "speed.sock"),
+                               (3443, root / "grafana.sock")):
+            site_text = site_text.replace(f"listen {port}", f"listen unix:{listener}")
+        for original, replacement in (
+            ("/run/wlanpi_webui.sock", auth_socket), ("/run/wlanpi-utilization-web/web.sock", backend),
+            ("/etc/nginx/ssl/self-signed-wlanpi.cert", cert), ("/etc/nginx/ssl/self-signed-wlanpi.key", key),
+            ("/var/log/webui_access.log", root / "access.log"), ("/var/log/webui_error.log", root / "webui.log"),
+        ):
+            site_text = site_text.replace(original, str(replacement))
+        site.write_text(site_text)
+        conf = root / "nginx.conf"
+        conf.write_text(f"""daemon off;
+master_process off;
+pid {root}/nginx.pid;
+error_log {root}/nginx.log;
+events {{}}
+http {{
+    root {root};
+    client_body_temp_path {root}/client_body;
+    proxy_temp_path {root}/proxy;
+    include {site};
+}}
+""")
+        args = [NGINX, "-p", folder, "-c", str(conf)]
+        syntax = subprocess.run([*args, "-t"], capture_output=True, text=True)
+        assert syntax.returncode == 0, syntax.stderr
+        auth, clock, account = webui_signin_app(package, root / "sessions.json", monkeypatch)
+        auth_server = serve_unix(auth, auth_socket)
+        app_server = serve_unix(create_app(proxy_token=repair.token, log_directory=tmp_path), backend)
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        class Connection(http.client.HTTPConnection):
+            def connect(self):
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                    sock.settimeout(3)
+                    sock.connect(str(front))
+                    self.sock = trust.wrap_socket(sock, server_hostname="localhost")
+
+        cookies = SimpleCookie()
+
+        def exchange(path, *, form=None):
+            headers = {"Cookie": "; ".join(f"{name}={cookie.coded_value}" for name, cookie in cookies.items())}
+            if form is not None:
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+            client = Connection("localhost", timeout=3)
+            try:
+                client.request("POST" if form is not None else "GET", path,
+                               urlencode(form) if form is not None else None, headers)
+                response = client.getresponse()
+                for name, value in response.getheaders():
+                    if name.lower() == "set-cookie":
+                        cookies.load(value)
+                return response.status, dict(response.getheaders()), response.read()
+            finally:
+                client.close()
+
+        try:
+            deadline = time.monotonic() + 5
+            while not front.exists():
+                assert process.poll() is None, process.communicate()[1].decode()
+                assert time.monotonic() < deadline
+                time.sleep(.02)
+            assert exchange("/auth/check")[0] == 404
+            for path in ("/apps", "/utilization/"):
+                status, headers, _ = exchange(path)
+                assert status == 302 and headers["Location"].endswith("/login")
+            status, _, login = exchange("/login")
+            assert status == 200
+            csrf = re.search(rb'name="csrf_token" value="([^"]+)"', login)[1].decode()
+            assert exchange("/login", form={"username": "fixture-admin", "password": "fixture-password",
+                                             "csrf_token": csrf})[0] == 302
+            status, _, apps = exchange("/apps")
+            assert status == 200 and apps.count(b'href="/utilization/"') == 1
+            assert b'<svg width="32" height="32" viewBox="0 0 20 20"' in apps
+            href = re.search(rb'href="(/utilization/)" hx-boost="false"', apps)[1].decode()
+            status, _, page = exchange(href)
+            assert status == 200 and b"<title>Utilization</title>" in page
+            assert exchange("/utilization/assets/utilization.js")[0] == 200
+            account["password_fingerprint"] = "changed"
+            clock[0] += 61
+            assert exchange(href)[0] == 302
+            assert exchange("/utilization/api/status")[0] == 401
+        finally:
+            process.terminate()
+            process.communicate(timeout=5)
+            close_server(app_server)
+            close_server(auth_server)
 
 
 def test_authenticated_tls_route_controls_downloads_expiry_logout_and_reconnect(service, tmp_path):

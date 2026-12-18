@@ -64,6 +64,7 @@ def test_device_launcher_enters_live_mode_and_forwards_options(
 
     def fake_run_live(
         *,
+        capture_backend: str,
         iface: str,
         channel: str,
         frequency_mhz: Optional[int],

@@ -1,9 +1,17 @@
 # Utilization web interface
 
-The v2.1.0 web interface uses the managed session at
+The web interface uses the managed session at
 `/utilization/`. It provides current metrics, six shared-history graphs,
-sortable BSSID and Hosts tables, explicit session/logging controls, and closed
-CSV/JSONL and beacon pcapng downloads. Direct capture remains the default; Core is optional.
+sortable BSSID and Stations tables, explicit session/logging controls, and closed
+CSV/JSONL and beacon pcapng downloads. In 2.2.0, new captures default to Core.
+
+The application uses native dark styling by default, including graphs, tables,
+session setup, controls and status messages. It stays dark regardless of browser
+appearance preferences; no light-mode toggle or Dark Reader extension is needed.
+Surfaces and brand accents follow the
+[WLAN Pi WebUI dark palette](https://github.com/WLAN-Pi/wlanpi-webui/blob/2cd96f2069a5cadeb1614f24e67e770dd3ad7a59/wlanpi_webui/static/css/app.css), while graph
+series retain distinct colors. Disable Dark Reader for this page when checking
+the native appearance so its additional filtering does not alter the colors.
 
 ## Install and open on a Pi
 
@@ -34,6 +42,11 @@ supports offline installation when that directory contains all required Core
 and web dependency wheels. New FPMS installations use managed attachment;
 CLI capture attaches to an active managed session and otherwise starts foreground
 capture unless requested with `--managed`.
+If the CLI shows live metrics while the web page is idle, check
+`sudo wlanpi-utilization session status --summary`. A foreground capture
+publishes only to its local renderer. Stop it with Ctrl+C, then start a shared
+session with `sudo wlanpi-utilization --managed --band 5 --channel 36`.
+Use the same `--service-socket` for CLI and web if you override the default.
 
 The web server stays in the foreground and binds `127.0.0.1:8765`. From a
 laptop, leave this SSH tunnel running:
@@ -54,7 +67,7 @@ reloader, local assets, host/origin checks, a per-process CSRF token for control
 and no response caching. Restarting this web process invalidates tokens;
 reload open pages before sending another control.
 
-The milestone 4 adapter adds a protected Apps entry, HTTPS route and
+The installer adds a protected Apps entry, HTTPS route and
 separate web service through a private Unix socket. It protects page, status,
 controls and downloads with the platform login. It is included in the standard
 installation; the manual command above retains loopback operation.
@@ -65,8 +78,14 @@ Opening a page reads the service; an idle service stays idle. Choose **Start
 session** explicitly, or start through managed CLI/FPMS and open the page later.
 The page embeds the current publication at load and immediately displays an
 existing session's ID, phase and retained history before the first poll returns.
-Band/channel/width apply only to a new session. Advanced source fields offer
-the existing automatic interface/namespace discovery and optional Core backend.
+Band/channel/width apply only to a new session. Check **Use direct capture** for
+Direct, or uncheck it for Core. The checkbox initially follows the web service
+environment, then the shared saved setting, then Core. Its state selects the
+backend for the new session. Advanced source fields offer interface and namespace
+discovery. Core limits widths to 20/80 MHz and interfaces to existing
+`wlanpiN` monitors.
+Unsupported 80 MHz primaries are omitted; select explicit 20 MHz to use those
+channels where permitted. See [backend precedence and acceptance](core-support.md#milestone-2-implementation-and-validation).
 The session header shows the owner's resolved interface/namespace once discovery
 publishes it, while the requested configuration retains `iface=auto` if selected.
 There is no SSID/BSSID selector.
@@ -77,10 +96,11 @@ is disabled during shutdown. Start opens the channel setup dialog, including
 the existing CSV/beacon JSONL logging checkbox. During a session the separate
 **Start logging / Stop logging** button controls logging. It is disabled while
 idle, stopping, disconnected or when the owner has no configured log formats.
+The logging and export buttons use the session stop color while active.
 
-The start dialog also offers **Start beacon pcapng export**. Its independent
-**Start beacon export / Stop beacon export** controls appear beside logging at
-the top and under Log files. Both follow the same shared export state. Log files
+The start dialog also offers **Start beacon pcapng export**. The
+**Start beacon export / Stop beacon export** button appears beside logging in
+**Capture session** and follows the shared export state. **Log files**
 shows current-file/closed counts, skipped records, errors and the configured
 rotation/retention policy. Web and managed CLI/FPMS starts configure the shared
 full-packet source for later export toggling. Existing legacy/raw-diagnostic
@@ -98,7 +118,8 @@ or unverified tuning is labeled accordingly.
 
 Session setup follows **Band → Capture width → Primary channel**. The width
 menu labels **Band default (20 MHz)** on 2.4 GHz and **Band default (80 MHz)** on
-5/6 GHz. 2.4 GHz offers 20/40 MHz, 5 GHz offers 20/40/80/160/80+80, and 6 GHz
+5/6 GHz. Core offers 20 MHz and, on 5/6 GHz, 80 MHz. With Direct, 2.4 GHz
+offers 20/40 MHz, 5 GHz offers 20/40/80/160/80+80, and 6 GHz
 also offers 320 MHz. The channel dropdown includes only primaries belonging to
 a valid block for the selected width. Band default also filters to its displayed
 width; select **20 MHz** explicitly to access upper 6 GHz edge channels without
@@ -122,7 +143,7 @@ start endpoint validates the same fixed plan, including hand-edited requests.
 The standard channel plan does not override adapter capabilities or regional
 restrictions checked at start.
 
-Fixed center channels used by the form:
+Fixed center channels used by Direct setup and, where supported, Core setup:
 
 | Band | Width | Center channels |
 | --- | --- | --- |
@@ -149,27 +170,29 @@ retunes or changes an interface mode. Selecting a concrete interface also fills
 its namespace; automatic mode retains an optional namespace restriction. A
 selected interface that disappears stays marked Unavailable and blocks submission
 until another valid choice is made, rather than silently switching radios.
+Changing backend removes known incompatible source choices. For Core starts,
+the capture owner independently verifies authenticated Core layout/frequency
+metadata and actual tuning; the setup inventory is not proof of capture support.
 
-Overview places channel composition above **On this channel**. The strongest
-estimated radio lists AP name/vendor, its currently displayed SSID/BSSID/RSSI,
-all grouped BSSIDs and their advertised station counts, and a QBSS-source mark.
-The adjacent selected-BSSID section identifies the QBSS source, station maximum,
-retry maximum and strongest beacon-loss-eligible BSSID independently. It follows
-the [TUI identity rules](screens.md#web-organization): these sources need not
-belong to one radio. Station maximum uses the analyzer's QBSS/observed source
-and count, rather than borrowing the QBSS reporting identity.
+Overview places **Channel composition** beside **Metrics** on wide screens and
+stacks them on narrower screens. The strongest estimated radio shows AP Name
+and AP Vendor on separate lines. Its table lists grouped BSSIDs, their RSSI and
+advertised station counts, and a QBSS-source mark.
 
-![Utilization web capture session, channel composition and automatically selected BSSIDs](images/web-session-composition.png)
+QBSS utilization and admission capacity show the reporting AP. The station sum
+card identifies the BSSID maximum. The Retries card keeps its **Highest**
+line visible and adds the BSSID details when that BSSID recorded retries in
+the displayed sample.
+Beacon Loss sums across eligible BSSIDs. Observed active stations counts across
+the channel.
 
-Six current cards show AP QBSS utilization, retries, admission capacity,
-advertised station sum, observed active clients and beacon loss. The duplicated
+The metric cards pair QBSS utilization with admission capacity, QBSS station
+count sum with observed active stations, and retries with beacon loss. The duplicated
 one-second BSSID card is removed; rolling composition counts and the completed
 second BSSID graph retain their distinct scopes. Local survey reporting and
 its web start option are hidden pending adapter validation. The existing engine,
 CLI option, API fields and logs retain their definitions; a future verified
 survey display can add a separate line to the CU graph.
-
-![Utilization web current metrics for utilization, retries, admission capacity, stations, observed clients and beacon loss](images/web-metrics.png)
 
 Desktop displays all six graphs. Small screens
 keep the same metric cards and offer a graph selector. The BSSID table uses
@@ -178,10 +201,16 @@ AP name and the existing metric columns are sortable; missing AP names sort
 last in either direction. Sorting changes table presentation only. Protected
 hosting reuses WLAN Pi's existing browser-tab and touch icons.
 
-![Utilization web desktop rolling-history graphs for utilization, stations and clients, retries, beacon loss, admission capacity and BSSIDs](images/web-graphs.png)
-
 Null fields display an em dash; real zeros remain zero. Unavailable graph
-samples break the line. Nonzero retries below 1% display as `<1%`. Capture width,
+samples break the line. Nonzero retries below 1% display as `<1%`. Channel
+utilization, retry percentage, admission capacity, and beacon loss show the
+minimum, average, and maximum over available samples in the rolling history.
+Station counts shows the latest QBSS sum and active station count in its header,
+with rolling statistics for active stations in its footer. The Beacon loss
+graph also shows the count of eligible BSSIDs for the displayed sample. BSSIDs
+detected includes BSSIDs at any RSSI and uses a 0–12 scale that expands to fit
+higher counts in the displayed history.
+Capture width,
 collecting state, partial-coverage notices, errors, and logging/disk warnings
 come from the owner publication. The browser does not close analyzer buckets
 or advance capture history using its clock. A stopped session retains its final
@@ -190,13 +219,16 @@ values until an explicit new session.
 All HTTP threads share a one-second read cache. Tabs, graph selection, sorting,
 reloads, disconnects, and extra browsers never start capture or reset history.
 A failed read keeps the last values visible, marks the connection disconnected,
-disables controls, and retries with bounded backoff. The displayed receive time
-uses the browser's local timezone with a 24-hour HH:MM:SS clock and means a
-successful service response; the completed sample time identifies the
-data. Delayed/stalled capture can therefore retain an older sample time.
+disables controls, and retries with bounded backoff. In **Capture session**,
+**Received** shows when the browser last received status. **Displayed**
+identifies the completed capture second used by the metric cards. Both use the
+browser's local timezone.
 
 Capture quality shows the owner's decoded-frame, bad-FCS and rejected-row
-counts and stream age from server time. Known corrupt frames cannot create
+counts. A rejected row is a TShark output record that produced no usable 802.11
+frame. Missing or invalid required fields, such as a timestamp or frame type,
+can cause a rejection. Bad FCS has its own counter. Packets that never reached
+TShark are outside the rejected-row count. Known corrupt frames cannot create
 clients/BSSIDs or retry samples. A late stream does not by itself establish a
 performance bottleneck; see [busy-channel validation](busy-channel-validation.md)
 for interpretation, exact synthetic regressions, and a repeatable Pi test.
@@ -209,9 +241,9 @@ wait for shutdown to finish and retry. Controls are never retried automatically.
 Sessions created without configured logging formats have logging disabled in
 the page; web-created sessions configure both formats for later toggling.
 
-## Hosts tab
+## Stations tab
 
-**Hosts**, next to BSSIDs, lists observed wireless clients from the shared
+**Stations**, next to BSSIDs, lists observed wireless stations from the shared
 120-second window. Each column is sortable; rows initially sort by most recent
 activity. Tables scroll horizontally on small screens. Opening the tab renders
 the latest publication immediately; the page does not maintain another analyzer
@@ -294,7 +326,8 @@ namespace, and diagnostic bundle. These checks complement the existing
 1. Run the standard installer and open **Apps → Utilization** through normal
    WLAN Pi HTTPS login. No manual web command or SSH tunnel is required.
    An idle service must stay idle until an explicit start, including after reboot.
-2. Start direct capture through the page. Attach CLI and FPMS on the same
+2. Start capture through the page with Core, then repeat with **Use direct
+   capture** selected. Attach CLI and FPMS on the same
    source. Record one owner/TShark/analyzer and matching session ID, metrics,
    history, width/coverage notices, and logging status.
 3. Check a desktop browser and phone-sized viewport, keyboard navigation,
@@ -304,11 +337,11 @@ namespace, and diagnostic bundle. These checks complement the existing
 4. Open another tab/browser; reload, switch views, close every browser, and
    reconnect. Capture/logging must continue with the same ID and history.
    Compare CPU/RAM and publication lag with CLI/FPMS-only operation.
-   In Hosts, verify local/vendor indicators, client-only transmitted RSSI,
+   In Stations, verify local/vendor indicators, client-only transmitted RSSI,
    receive-only missing values, 24-hour activity, sorting and expiry. Compare
    MAC/BSSID directions and Tx retries against a short mixed-frame diagnostic
    capture, accounting for monitor-mode losses. Check busy download/upload with
-   Hosts visible and hidden, then verify a new session clears previous rows.
+   Stations visible and hidden, then verify a new session clears previous rows.
 5. Toggle logging off without stopping capture. Download CSV/JSONL, parse them,
    and compare completed values with the session. Verify new segments after
    toggling on/rollover, and explicit unavailable status for removed files.
@@ -322,27 +355,17 @@ namespace, and diagnostic bundle. These checks complement the existing
 
 Automated tests cover the API, real broker with synthetic owner, original
 snapshot/completed statistics, read-only consumers, closed-file identity and
-download races, and optional-dependency installation. Actual responsive browser
-rendering and these Pi hardware/performance checks remain acceptance gates.
+download races, and optional-dependency installation. Use the checklist above
+for additional Pi, browser and performance coverage.
 
 ## Launcher and direct hosting
 
-Protected Apps hosting is installed by default in 2.1.0. Pi 4 Apps access,
-login/logout/expiry and page availability after reboot/relogin were confirmed
-during development. The review history below explains the integration; use
-[protected deployment](web-deployment.md) for current install/repair steps and
-[release checks](release-2.1.0.md) for the final release pass.
-
-The user reports good Pi 5 display operation and an October 19 speedtest without
-the earlier count spikes, with different conditions that prevent claiming exact
-replication. The next device check is direct access through the WLAN Pi Apps
-menu. Review of upstream WebUI
-revision `2b112f5a739e4647de4f5fd48948cd16e4d07d94` found an existing
-[internal Nginx auth subrequest](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/install/etc/nginx/wlanpi_webui.conf),
-[session check/revocation hook](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/wlanpi_webui/auth/auth.py),
-and [Apps-card template](https://github.com/WLAN-Pi/wlanpi-webui/blob/2b112f5a739e4647de4f5fd48948cd16e4d07d94/wlanpi_webui/templates/partials/apps_cards.html).
-The installed Pi image must be checked against these hooks; source review
-alone does not establish its authentication behavior.
+The standard installer adds a bar-chart launcher for **Apps → Utilization**
+and protects `/utilization/` with normal WLAN Pi authentication. Rerun it
+after a supported WebUI update replaces the Apps template. The repair works
+when the protected route already exists. See the
+[protected deployment guide](web-deployment.md) for supported revisions,
+repair and installed-image checks.
 
 Collect that evidence without importing WebUI or changing services:
 
@@ -356,12 +379,5 @@ paths, hashes, and candidate-hook checks; it reads no session stores or keys.
 authentication or enabled hosting. Use `--webui-root` and `--nginx-config` for
 nonstandard installed paths.
 
-The implemented adapter adds a full-page Utilization launcher link and a
-protected `/utilization/` proxy to a separate private Unix-socket backend.
-It validates supported platform sources, preserves existing Apps cards, and
-provides repeat installation, backups and rollback. API expiry displays the
-normal sign-in link while capture continues. See
-[installation and installed-image acceptance](web-deployment.md) for commands,
-authentication boundaries and remaining Pi login/logout/expiry checks. The
-read-only preflight itself still changes no services or Nginx rules. Custom
-Core endpoints remain unnecessary for this integration.
+The proxy connects to a private Unix-socket backend. When sign-in expires,
+the page displays the normal sign-in link while the capture continues.

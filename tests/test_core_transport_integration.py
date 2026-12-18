@@ -42,7 +42,8 @@ def test_spawn_transport_with_mock_core_and_real_decoder(tmp_path, monkeypatch, 
         async def http(connection, request):
             if request.path == '/api/v1/network/config/status':
                 assert request.headers['Authorization'] == 'Bearer private-test-token'
-                return connection.respond(HTTPStatus.OK, json.dumps({'root': {'wlanpi0': {'type':'monitor'}}}))
+                return connection.respond(HTTPStatus.OK, json.dumps({'root': {'wlanpi0': {
+                    'type':'monitor', 'channel':'5 (5975 MHz), width: 80 MHz, center1: 5985 MHz'}}}))
         async def handler(ws):
             nonlocal config
             async for raw in ws:
@@ -74,6 +75,10 @@ def test_spawn_transport_with_mock_core_and_real_decoder(tmp_path, monkeypatch, 
                     streamed.set()
         async with serve(handler, '127.0.0.1', 0, process_request=http) as server:
             port = server.sockets[0].getsockname()[1]
+            target = await asyncio.to_thread(core.discover_core_target, 5975,
+                url=f'ws://127.0.0.1:{port}/api/v1/streaming/capture')
+            assert target == CaptureTarget('wlanpi0')
+            assert commands == ['auth', 'get_supported_frequencies']
             spec = core.CoreRequest(CaptureTarget('wlanpi0'), ChannelDefinition(5975, ChannelWidth.MHZ80, 5985),
                                     url=f'ws://127.0.0.1:{port}/api/v1/streaming/capture',
                                     raw_path=None if export else tmp_path/'core.pcapng')
@@ -93,6 +98,7 @@ def test_spawn_transport_with_mock_core_and_real_decoder(tmp_path, monkeypatch, 
                         await asyncio.to_thread(process.start_capture)
                 else:
                     await asyncio.to_thread(process.start_capture)
+                    assert process.actual_definition.same_tuning(spec.definition)
                     if aggregate:
                         aggregation = _start_live_aggregation_process(decoder.stdout, field_names=fields,
                             band='6', target_primary_frequency_mhz=5975, actual_definition=spec.definition,
